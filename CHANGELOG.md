@@ -5,6 +5,21 @@ All notable changes to Extainium are listed here. Versions match the
 
 ## [Unreleased]
 
+## [0.1.24] - 2026-12-16
+
+### Added
+
+- Chrome Web Store and Microsoft Edge Add-ons handoff from the toolbar,
+  with an optional Add to Extainium button on store listings.
+- Verified Edge Add-ons downloads and update tracking.
+- Automated development packages, manually triggered signed releases,
+  and a tested weekly upstream sync for the hongkongkiwi fork.
+
+### Fixed
+
+- Accept legacy store versions with leading zeroes, including Kill the
+  Referrer's `1.03`, while preserving signature and package identity checks.
+
 ## [0.1.21] - 2026-11-24
 
 ### Fixed
