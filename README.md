@@ -230,3 +230,11 @@ Extainium is a fork of the
 [Titanium extension](https://github.com/jqssun/android-titanium-extension) by
 jqssun, whose CRX3 packer and zip handling it builds on. GPL-2.0, see
 [LICENSE](LICENSE).
+
+## Automation
+
+GitHub Actions tests PRs and main, uploads development packages, and provides
+a manual signed-release workflow. A weekly workflow syncs upstream through a PR
+and merges it only after tests and a package build pass. See
+[automation setup](docs/automation.md) for signing secrets, Actions permissions
+and update behavior.

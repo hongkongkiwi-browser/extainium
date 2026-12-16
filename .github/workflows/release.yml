@@ -1,0 +1,54 @@
+name: Publish signed release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Confirm the version in src/manifest.json (without v)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signed-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # Release scripts and signing secrets run only from the default branch.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Verify requested version
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          version="$(node -p 'JSON.parse(require("fs").readFileSync("src/manifest.json", "utf8")).version')"
+          test "$REQUESTED_VERSION" = "$version" || { echo 'Input must match src/manifest.json'; exit 1; }
+      - run: npm ci
+      - name: Publish using the persistent signing key
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXTAINIUM_REPO: ${{ github.repository }}
+          EXTAINIUM_PEM: ${{ runner.temp }}/extainium-release.pem
+          SIGNING_KEY: ${{ secrets.EXTAINIUM_SIGNING_KEY }}
+        run: |
+          test -n "$SIGNING_KEY" || { echo 'Configure EXTAINIUM_SIGNING_KEY before releasing'; exit 1; }
+          umask 077
+          printf '%s\n' "$SIGNING_KEY" > "$EXTAINIUM_PEM"
+          unset SIGNING_KEY
+          trap 'rm -f "$EXTAINIUM_PEM"' EXIT
+          scripts/release.sh
