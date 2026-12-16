@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fc from "fast-check";
@@ -69,3 +70,11 @@ test("property: updates.xml parses as XML holding exactly one app with the given
   }), { numRuns: 60 }); // one python3 process per run
 });
 
+
+test("release identity check refuses a replacement signing key", () => {
+  const checker = new URL("../scripts/check-release-id.js", import.meta.url);
+  const crx = new URL("./fixtures/signed-rsa.crx", import.meta.url);
+  const ids = JSON.parse(readFileSync(new URL("./fixtures/crx-fixtures.json", import.meta.url), "utf8"));
+  assert.match(execFileSync(process.execPath, [checker.pathname, crx.pathname, ids["signed-rsa.crx"]], { encoding: "utf8" }), /Verified release extension ID/);
+  assert.throws(() => execFileSync(process.execPath, [checker.pathname, crx.pathname, "a".repeat(32)], { stdio: "pipe" }), (e) => /release identity changed/.test(e.stderr.toString()));
+});
