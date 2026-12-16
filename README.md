@@ -238,3 +238,7 @@ a manual signed-release workflow. A weekly workflow syncs upstream through a PR
 and merges it only after tests and a package build pass. See
 [automation setup](docs/automation.md) for signing secrets, Actions permissions
 and update behavior.
+
+Store listings show a **+** toolbar badge when store access is enabled. Other
+pages keep the update-count badge. A **+** identifies a listing; availability
+and browser compatibility are checked when adding it.
