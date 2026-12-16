@@ -9,7 +9,7 @@ independently so a test failure does not hide the reviewable package.
 
 The CRX in a CI artifact uses a fresh development key. Its extension ID changes
 between builds, so it cannot update a published installation. It has no release
-update feed. Use the ZIP with **Load unpacked** for development, and signed
+update feed. Extract the ZIP, then select that directory with **Load unpacked** for development. Use signed
 release packages for persistent installations. No signing secret is used in PRs.
 
 ## Signed releases
@@ -31,10 +31,20 @@ an existing fork installation, use the same key that signed that installation.
 2. Open Actions > **Publish signed release** > **Run workflow** on the default branch.
 3. Enter that exact version, without `v`.
 
-The workflow refuses an absent signing key or a mismatched version. It calls
-`scripts/release.sh`, which runs all tests, builds with this repository's update
-URL, and publishes `extainium.crx`, `extainium.zip` and `updates.xml` in `v<version>`.
-An existing release tag is refused. Release publication is never triggered by a
+Set the repository variable `EXTAINIUM_EXTENSION_ID` to the extension ID derived
+from that signing key, for example:
+
+```sh
+gh variable set EXTAINIUM_EXTENSION_ID --repo hongkongkiwi/extainium --body nlaahohpfonfnmgeddgccjkhlajfllgc
+```
+
+The workflow refuses a missing key, a mismatched version
+or a CRX whose verified signing identity differs from that variable. Tests and
+npm dependencies run in a separate read-only job with no signing secret. The
+signing job installs no dependencies; its write token is exposed only to the
+publication step, after the key file is removed. It builds with this repository's
+update URL and publishes `extainium.crx`, `extainium.zip` and `updates.xml` in `v<version>`.
+An existing GitHub release or Git tag is refused. Release publication is never triggered by a
 PR, a normal push or an upstream sync. The temporary key file is removed on exit.
 
 ## Weekly upstream sync
@@ -59,10 +69,14 @@ The workflow checks out the fork's default branch and merges upstream into
 `automation/upstream-sync`, preserving downstream commits. If upstream is
 already included, it exits without opening a PR. Otherwise it opens or updates a
 sync PR, runs the full tests and a development package build on that exact
-commit, then merges the PR only if both pass. It checks that the default branch
-has not moved during validation and uses `--match-head-commit` when merging.
-Branch protection remains in force; the workflow does not bypass reviews or
-required checks. If protection blocks the merge, finish the PR manually.
+commit, then advances the default branch to that exact tested merge commit if both
+pass. The push uses an explicit expected-base lease, so GitHub atomically refuses
+it if the default branch moved. The workflow never creates a new untested merge
+commit. GitHub recognizes the PR as merged when its head is included in the
+default branch. This uses a git push rather than the PR merge API. Branch
+protection remains in force; if it requires merging through a PR or rejects
+forced updates, the workflow leaves the PR for manual merging. No protection
+bypass or administrative token is used.
 
 A merge conflict stops the workflow without pushing or changing the default
 branch. Failed validation leaves the sync PR open. Resolve conflicts manually,

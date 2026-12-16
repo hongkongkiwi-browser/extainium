@@ -10,7 +10,7 @@ git check-ref-format --branch "$UPSTREAM_BRANCH" >/dev/null
 git config user.name 'github-actions[bot]'
 git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 git remote add upstream "https://github.com/$UPSTREAM_REPOSITORY.git"
-git fetch --no-tags upstream "$UPSTREAM_BRANCH"
+git fetch --no-tags upstream "refs/heads/$UPSTREAM_BRANCH"
 upstream_head="$(git rev-parse FETCH_HEAD)"
 if git merge-base --is-ancestor "$upstream_head" HEAD; then
   echo 'changed=false' >> "$GITHUB_OUTPUT"
@@ -30,12 +30,15 @@ head="$(git rev-parse HEAD)"
 # overwriting an unexpected concurrent update to it.
 git push --force-with-lease origin "HEAD:refs/heads/$branch"
 number="$(gh pr list --repo "$GITHUB_REPOSITORY" --base "$BASE_BRANCH" --head "$branch" --state open --json number --jq '.[0].number // empty')"
+body="Merge $UPSTREAM_REPOSITORY at $upstream_head while preserving downstream commits. The sync workflow tests this exact merge commit before merging the PR. Test failures leave this PR open."
 if [ -z "$number" ]; then
-  body="Merge $UPSTREAM_REPOSITORY at $upstream_head while preserving downstream commits. The sync workflow tests this exact merge commit before merging the PR. Test failures leave this PR open."
   gh pr create --repo "$GITHUB_REPOSITORY" --base "$BASE_BRANCH" --head "$branch" \
     --title 'Sync upstream changes' --body "$body"
-  number="$(gh pr list --repo "$GITHUB_REPOSITORY" --base "$BASE_BRANCH" --head "$branch" --state open --json number --jq '.[0].number')"
+  number="$(gh pr list --repo "$GITHUB_REPOSITORY" --base "$BASE_BRANCH" --head "$branch" --state open --json number --jq '.[0].number // empty')"
+else
+  gh pr edit "$number" --repo "$GITHUB_REPOSITORY" --body "$body"
 fi
+[[ "$number" =~ ^[0-9]+$ ]] || { echo 'Sync PR not found after creation' >&2; exit 1; }
 {
   echo 'changed=true'
   echo "head=$head"

@@ -32,7 +32,7 @@ function fixture(t) {
   git(root, "clone", fork, work); identity(work);
   const base = commit(work, "downstream.txt", "downstream feature");
   git(work, "push", "origin", "main");
-  writeFileSync(join(bin, "gh"), '#!/bin/sh\nif [ "$1 $2" = "pr list" ]; then echo 7; else exit 99; fi\n', { mode: 0o755 });
+  writeFileSync(join(bin, "gh"), '#!/bin/sh\nif [ "$1 $2" = "pr list" ]; then echo 7; elif [ "$1 $2" = "pr edit" ]; then exit 0; else exit 99; fi\n', { mode: 0o755 });
   const output = join(root, "output");
   writeFileSync(output, "");
   const run = () => spawnSync("bash", [script], {
@@ -81,4 +81,35 @@ test("a merge conflict fails without changing the fork's branches", (t) => {
   assert.equal(f.git(f.fork, "rev-parse", "main"), base);
   assert.equal(f.git(f.fork, "branch", "--list", "automation/upstream-sync"), "");
   assert.equal(readFileSync(f.output, "utf8"), "");
+});
+
+const mergeScript = fileURLToPath(new URL("../scripts/merge-upstream.sh", import.meta.url));
+function finalize(f, head) {
+  return spawnSync("bash", [mergeScript], {
+    cwd: f.work, encoding: "utf8",
+    env: { ...process.env, BASE_BRANCH: "main", EXPECTED_BASE: f.base, EXPECTED_HEAD: head },
+  });
+}
+
+test("finalization advances main to exactly the tested merge commit", (t) => {
+  const f = fixture(t);
+  f.commit(f.upstream, "upstream.txt", "upstream feature");
+  assert.equal(f.run().status, 0);
+  const tested = f.git(f.work, "rev-parse", "HEAD");
+  const result = finalize(f, tested);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(f.git(f.fork, "rev-parse", "main"), tested);
+});
+
+test("finalization atomically rejects a concurrent default-branch update", (t) => {
+  const f = fixture(t);
+  f.commit(f.upstream, "upstream.txt", "upstream feature");
+  assert.equal(f.run().status, 0);
+  const tested = f.git(f.work, "rev-parse", "HEAD");
+  f.git(f.work, "switch", "main");
+  const concurrent = f.commit(f.work, "concurrent.txt", "concurrent update");
+  f.git(f.work, "push", "origin", "main");
+  const result = finalize(f, tested);
+  assert.notEqual(result.status, 0);
+  assert.equal(f.git(f.fork, "rev-parse", "main"), concurrent);
 });

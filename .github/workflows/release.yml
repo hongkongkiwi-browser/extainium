@@ -16,17 +16,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    # Release scripts and signing secrets run only from the default branch.
+  test:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -39,16 +35,52 @@ jobs:
           version="$(node -p 'JSON.parse(require("fs").readFileSync("src/manifest.json", "utf8")).version')"
           test "$REQUESTED_VERSION" = "$version" || { echo 'Input must match src/manifest.json'; exit 1; }
       - run: npm ci
-      - name: Publish using the persistent signing key
+      - run: npm test
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      # No npm install or tests run in this job. Signing uses only checked-in code.
+      - name: Build and verify the release identity
         env:
-          GH_TOKEN: ${{ github.token }}
-          EXTAINIUM_REPO: ${{ github.repository }}
           EXTAINIUM_PEM: ${{ runner.temp }}/extainium-release.pem
           SIGNING_KEY: ${{ secrets.EXTAINIUM_SIGNING_KEY }}
+          EXPECTED_ID: ${{ vars.EXTAINIUM_EXTENSION_ID }}
+          EXTAINIUM_UPDATE_URL: https://github.com/${{ github.repository }}/releases/latest/download/updates.xml
+          EXTAINIUM_CODEBASE: https://github.com/${{ github.repository }}/releases/download/v${{ inputs.version }}/extainium.crx
         run: |
           test -n "$SIGNING_KEY" || { echo 'Configure EXTAINIUM_SIGNING_KEY before releasing'; exit 1; }
+          test -n "$EXPECTED_ID" || { echo 'Configure EXTAINIUM_EXTENSION_ID before releasing'; exit 1; }
           umask 077
           printf '%s\n' "$SIGNING_KEY" > "$EXTAINIUM_PEM"
           unset SIGNING_KEY
           trap 'rm -f "$EXTAINIUM_PEM"' EXIT
-          scripts/release.sh
+          ./build.sh
+          node scripts/check-release-id.js dist/extainium.crx "$EXPECTED_ID"
+      - name: Publish verified assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+          RELEASE_HEAD: ${{ github.sha }}
+        run: |
+          # Refuse both an existing release and a tag (which might name another commit).
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo 'This release already exists'; exit 1
+          fi
+          if git ls-remote --exit-code origin "refs/tags/v$VERSION" >/dev/null 2>&1; then
+            echo 'This tag already exists'; exit 1
+          fi
+          gh release create "v$VERSION" --target "$RELEASE_HEAD" --title "Extainium $VERSION" \
+            --notes 'Install extainium.crx. Existing installations signed with this fork key update through updates.xml.' \
+            dist/extainium.crx dist/extainium.zip dist/updates.xml
