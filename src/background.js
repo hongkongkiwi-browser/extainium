@@ -1,7 +1,7 @@
 import { storeTrackingChanged } from "./ui-logic.js";
 import { storeListingState, storeTargetUrl } from "./store-listing-state.js";
 import { refreshStoreTab, refreshStoreTabs } from "./store-discovery.js";
-import { storeListing, storeButtonEnabled, syncStoreButton } from "./web-store.js";
+import { pageListing, storeButtonEnabled, syncStoreButton } from "./web-store.js";
 import {
   SWEEP_ALARM, checkAll, confirmOwnInstall, handleExtensionInstalled, reconcileInstalls, refreshBadge, releaseUnusedOrigins,
   sweepDownloads, trackSelf,
@@ -65,7 +65,7 @@ chrome.management.onUninstalled.addListener(() => refreshBadge());
 // Trust the browser-supplied sender URL, never a URL provided by page content.
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (!["open-store-listing", "store-listing-info"].includes(msg?.type)) return;
-  const listing = sender.id === chrome.runtime.id && sender.frameId === 0 && storeListing(sender.url);
+  const listing = sender.id === chrome.runtime.id && sender.frameId === 0 && pageListing(sender.url);
   if (!listing) { respond({ error: "Not a supported extension store listing." }); return; }
   storeButtonEnabled().then(async (enabled) => {
     if (!enabled) throw new Error("Enable the store button in Extainium settings first.");

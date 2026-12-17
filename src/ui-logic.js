@@ -64,6 +64,72 @@ export function checkLine(lastCheck, view, when) {
   return `Last checked ${when(lastCheck.at)}${errors ? ` · ${plural(errors, "error", "errors")}` : ""}`;
 }
 
+export const LIST_GROUPS = [
+  ["updates", "Updates"],
+  ["new", "New"],
+  ["attention", "Needs attention"],
+  ["current", "Up to date"],
+];
+
+// The Extensions list section of a trackedView entry: action-needed sections
+// first (updates, new/setup, attention), then up to date. Errors count as
+// attention unless the entry is already in updates or needs setup.
+export function listGroupOf(v) {
+  if (v.state === "update" || v.state === "not-applied") return "updates";
+  if (["no-asset", "ambiguous", "not-installed", "identity-change"].includes(v.state)) return "new";
+  const failed = !!(v.record && v.record.error && !isConversionError(v.record.error));
+  if (failed || v.state === "not-offered" || v.state === "unknown") return "attention";
+  return "current";
+}
+
+// The non-empty list sections for view in display order: [{ id, label, items }].
+export function listGroups(view) {
+  return LIST_GROUPS
+    .map(([id, label]) => ({ id, label, items: view.filter((v) => listGroupOf(v) === id) }))
+    .filter((g) => g.items.length);
+}
+
+// The list filter state after a render: active falls back to "all" when its
+// section is gone; groups are all chips and sections are those shown.
+export function listSections(view, filter) {
+  const groups = listGroups(view);
+  const active = filter === "all" || groups.some((g) => g.id === filter) ? filter : "all";
+  return { groups, active, sections: active === "all" ? groups : groups.filter((g) => g.id === active) };
+}
+
+// One Add-preview lookup request. A newer request, an input edit or a cancel
+// increments the sequence so late answers are ignored.
+export function previewRequest(previousSeq, input) {
+  return { seq: (Number.isInteger(previousSeq) ? previousSeq : 0) + 1, input: String(input).trim() };
+}
+
+// The origins a failed preview needs permission for, or [].
+export function previewNeededOrigins(error) {
+  return error && Array.isArray(error.neededOrigins) ? [...new Set(error.neededOrigins)] : [];
+}
+
+// How a preview lookup answer applies to the page: stale when the request is
+// superseded or the input changed; existing reveals that card; otherwise state
+// is the preview to show (GitHub gets its first package asset as default).
+export function previewAnswer(request, currentSeq, currentInput, data) {
+  if (!request || request.seq !== currentSeq || request.input !== String(currentInput).trim()) {
+    return { stale: true, state: null, revealKey: null };
+  }
+  if (data.kind === "existing") return { stale: false, state: null, revealKey: data.key };
+  if (data.kind === "github") {
+    const assets = (data.release ? data.release.assets : []).filter((a) => a.package);
+    return {
+      stale: false, revealKey: null,
+      state: {
+        kind: "github", input: request.input, data,
+        assetName: assets.length ? assets[0].name : null,
+        tag: data.release ? data.release.tag : null,
+      },
+    };
+  }
+  return { stale: false, revealKey: null, state: { kind: "source", input: request.input, data } };
+}
+
 // The popup's headline for trackedView's view: { state: "empty" | "update" |
 // "attention" | "not-applied" | "current", updates, attention (entries that
 // need a look in Extainium: an identity change, or a server that offers no
@@ -84,6 +150,31 @@ export function popupSummary(view) {
           ? `${plural(notApplied.length, "update", "updates")} not applied yet`
           : "All up to date";
   return { state, updates, attention, notApplied, headline };
+}
+
+// The host permissions (origin patterns) the popup's update buttons request in
+// their click: the union of needsOrigins over the entries offered for update.
+export function popupUpdateOrigins(updates) {
+  return [...new Set(updates.flatMap((v) => v.needsOrigins || []))];
+}
+
+// One popup update row's button state. Busy rows say Updating; while any
+// update runs every update button is blocked.
+export function popupRowUpdate(key, updating, updatingAll) {
+  const busy = updating.has(key);
+  return { busy, blocked: busy || updatingAll || updating.size > 0 };
+}
+
+// The popup footer's Update all / Open Extainium state.
+export function popupUpdateAllState(updates, updating, updatingAll) {
+  const has = updates.length > 0;
+  return {
+    hidden: !has,
+    label: updatingAll ? "Updating…" : "Update all",
+    busy: updatingAll,
+    blocked: updatingAll || updating.size > 0 || !has,
+    openPrimary: !has,
+  };
 }
 
 // The status line of a hand-off the browser has not confirmed (cards and the

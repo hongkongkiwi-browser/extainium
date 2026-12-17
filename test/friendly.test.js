@@ -17,6 +17,9 @@ const CASES = [
   [`check cws:${ID}: cannot reach clients2.google.com (Failed to fetch)`, "Cannot reach the Chrome Web Store. Check the connection, then try again."],
   [`check url:${ID}: cannot reach example.org (Failed to fetch)`, "Cannot reach example.org. Check the connection, then try again."],
   [`check url:${ID}: HTTP 503 from example.org`, "example.org did not answer (HTTP 503). Try again later."],
+  [`preview cws:${ID}: HTTP 503 from clients2.google.com`, "The Chrome Web Store did not answer (HTTP 503). Try again later."],
+  [`preview url:${ID}: no host permission for https://cdn.jsdelivr.net/*`,
+    "Extainium needs access to cdn.jsdelivr.net, so nothing was checked or installed. Try again and choose Allow when the browser asks."],
   [`install cws:${ID}: check cws:${ID}: HTTP 500 from clients2.google.com`, "The Chrome Web Store did not answer (HTTP 500). Try again later."],
   [`download url:${ID} 1.0: HTTP 404 from example.org`, "The download from example.org failed (HTTP 404). Tap Update to retry."],
   // redirects (net.js redirectFailure, fetchFrom)
@@ -69,6 +72,11 @@ const CASES = [
     "The download holds version 1, not the announced 2, so it was not installed. Try again later."],
   // tracking and linking
   [`add repo: extension ${ID} is already tracked as o/r`, "This extension is already tracked as o/r. Its card is on the Extensions tab."],
+  [`link o/r: extension ${ID} is already tracked as cws:${ID}`, "This extension is already tracked. Its card is on the Extensions tab."],
+  [`confirm identity change of o/r: extension ${ID} is already tracked as cws:${ID}`, "This extension is already tracked. Remove that card first."],
+  [`add repo: invalid asset choice for o/r`, "The release asset choice was not understood. Choose the asset again."],
+  [`preview cws:${ID}: read browser version: no Chrome/<version> in the user agent "x"`,
+    "Extainium could not read this browser's version, which the Chrome Web Store check needs. Report this with the details below."],
   [`track ${ID}: no installed extension has this ID`, "This extension is no longer installed, so nothing was tracked."],
   [`link ${ID}: not a GitHub repository: "abc"`, "Enter the extension's GitHub repository as owner/repo or a github.com link."],
 ];

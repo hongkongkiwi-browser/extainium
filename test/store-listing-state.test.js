@@ -18,9 +18,10 @@ test("listing actions distinguish managed, installed and absent IDs", async () =
   assert.equal(state.label, "Open in Extainium");
   assert.equal(state.badge, "✓");
   assert.match(storeTargetUrl(state), /tracked=owner%2Fname$/);
+  assert.equal((await storeListingState("https://github.com/owner/name/releases")).trackedKey, "owner/name");
   const other = await storeListingState(`https://microsoftedge.microsoft.com/addons/detail/other/${"a".repeat(32)}`);
   assert.equal(other.trackedKey, null);
-  assert.match(storeTargetUrl(other), /\?store=https/);
+  assert.match(storeTargetUrl(other), /\?add=https/);
   assert.equal(await storeListingState("https://example.com"), null);
   assert.deepEqual(listingPresentation(true, false), { label: "Open in Extainium", badge: "✓" });
 });

@@ -18,8 +18,8 @@ const RULES = [
     "GitHub rejected the token. Replace or clear it under Files & settings."],
   [/^fetch \S+ releases: HTTP (\d+)/, (m) =>
     `GitHub did not answer the request (HTTP ${m[1]}). Try again later.`],
-  // net.js fetchFrom: "check <key>: cannot reach <host> (<fetch error>)", also inside install and download.
-  [/(?:^|: )(?:check|download) (?:cws|url):\S+(?: \S+)?: cannot reach (\S+) \(/, (m) =>
+  // net.js fetchFrom: "check <key>: cannot reach <host> (<fetch error>)", also inside install, download and preview.
+  [/(?:^|: )(?:check|download|preview) (?:cws|url):\S+(?: \S+)?: cannot reach (\S+) \(/, (m) =>
     `Cannot reach ${serverName(m[1])}. Check the connection, then try again.`],
   // fetch() itself: offline, DNS, blocked. Names the server when the message says which.
   [/failed to fetch|networkerror|network error|load failed/i, (m, ctx, raw) =>
@@ -49,7 +49,7 @@ const RULES = [
   [/^parse source: .* is not an extension ID/, () =>
     "An extension ID has exactly 32 letters from a to p. Check the ID, or paste the store link instead."],
   // the update server is down or refuses
-  [/(?:^|: )check (?:cws|url):\S+: HTTP (\d+) from (\S+)/, (m) =>
+  [/(?:^|: )(?:check|preview) (?:cws|url):\S+: HTTP (\d+) from (\S+)/, (m) =>
     `${ServerName(m[2])} did not answer (HTTP ${m[1]}). Try again later.`],
   [/^download (?:cws|url):\S+ \S+: HTTP (\d+) from (\S+)/, (m, ctx) =>
     `The download from ${serverName(m[2])} failed (HTTP ${m[1]}). Tap ${ctx.retry || "Update"} to retry.`],
@@ -62,7 +62,7 @@ const RULES = [
     `${m[1]} offers no build of this extension to this browser, so there is nothing to install.`],
   [/^install url:\S+: the update server offers nothing newer than the installed version (\S+)/, (m) =>
     `Version ${m[1]} is already the newest one its update server offers.`],
-  [/^check url:\S+: (\S+) lists no update for this extension/, (m) =>
+  [/^(?:check|preview) url:\S+: (\S+) lists no update for this extension/, (m) =>
     `${m[1]} does not list this extension in its update feed. The author may have moved it; check the extension's homepage.`],
   [/the announced codebase is not an https URL/, () =>
     "The update server points to a download that is not https, so Extainium does not use it."],
@@ -85,10 +85,12 @@ const RULES = [
   [/^(?:set template|set pre-releases) of \S+: \S+ is not a GitHub repo/, () =>
     "Store and self-hosted extensions have no release files to choose from."],
   // tracking and linking installed extensions (Installed tab, Add)
-  [/^(?:add repo|track \S+|link \S+ to \S+): extension \S+ is already tracked as (\S+)/, (m) =>
+  [/^(?:add repo|track \S+|link [^:]+|install \S+): extension \S+ is already tracked as (\S+)/, (m) =>
     `This extension is already tracked${/^(?:cws|url):/.test(m[1]) ? "" : ` as ${m[1]}`}. Its card is on the Extensions tab.`],
-  [/^(?:add repo|track \S+|link \S+ to \S+): (?:cws|url):\S+ is already tracked/, () =>
+  [/^(?:add repo|track \S+|link [^:]+|install \S+): (?:cws|url):\S+ is already tracked/, () =>
     "This extension is already tracked. Its card is on the Extensions tab."],
+  [/^confirm identity change of \S+: extension \S+ is already tracked as (\S+)/, (m) =>
+    `This extension is already tracked${/^(?:cws|url):/.test(m[1]) ? "" : ` as ${m[1]}`}. Remove that card first.`],
   [/^track \S+: no installed extension has this ID/, () =>
     "This extension is no longer installed, so nothing was tracked."],
   [/^link \S+ to \S+: no installed extension has this ID/, () =>
@@ -105,14 +107,14 @@ const RULES = [
     `${m[1]} updates from its own server. Use Track instead.`],
   [/^link \S+: not a GitHub repository:/, () =>
     "Enter the extension's GitHub repository as owner/repo or a github.com link."],
-  [/^read browser version:/, () =>
+  [/(?:^|: )read browser version:/, () =>
     "Extainium could not read this browser's version, which the Chrome Web Store check needs. Report this with the details below."],
   // ---- end of Sources ----
 
   // releases.js parseRepo
   [/^parse repo:/, () =>
     "Enter a repository as owner/repo or a github.com URL, for example gorhill/uBlock."],
-  [/^(?:add repo|track \S+|link \S+ to \S+): (\S+) is already tracked/, (m) => `${m[1]} is already tracked.`],
+  [/^(?:add repo|track \S+|link [^:]+|install \S+): (\S+) is already tracked/, (m) => `${m[1]} is already tracked.`],
   // manager.js: the repo was removed while its install or key ran
   [/^(?:install|sign) (\S+): the repo is no longer tracked/, (m) =>
     `${m[1]} is no longer tracked, so nothing was installed. Add it again to install it.`],
@@ -129,6 +131,8 @@ const RULES = [
   [/^asset template:/, () =>
     "That file name template is not valid. Use {version} for the version and * for any text, for example uBlock0_{version}.chromium.zip."],
   // manager.js install guards
+  [/^add repo: invalid asset choice for \S+$/, () =>
+    "The release asset choice was not understood. Choose the asset again."],
   [/confirm the identity change first/, () =>
     "This release installs as a separate extension. Tap Use the new ID on the card first, or choose another asset."],
   [/^install \S+: no release has an asset matching|^install \S+: no release /, () =>

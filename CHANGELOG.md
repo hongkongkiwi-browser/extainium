@@ -5,6 +5,58 @@ All notable changes to Extainium are listed here. Versions match the
 
 ## [Unreleased]
 
+## [0.1.27] - 2026-12-17
+
+### Fixed
+
+- A GitHub release asset whose extension ID is already tracked under another
+  record is refused, and the new record is rolled back; the same duplicate-ID
+  guard now covers a file-installed extension and an identity-change
+  confirmation.
+- Add preview keeps a redirect host's permission need so the preview offers
+  Allow access instead of failing repeatedly; stale preview answers are
+  ignored after the input changes, and a new GitHub asset choice is validated
+  before the record is created.
+- Store links keep their slug, giving previews and cards a readable name hint
+  before installation; redirect and browser-version preview errors get their
+  proper friendly text.
+
+### Changed
+
+- Preview decisions, list-filter selection and popup update controls moved
+  into `ui-logic.js` with node tests; page detection and the content script
+  have a consistency test over supported and reserved URLs.
+- README notes that the preview lookup is repeated when Add is confirmed,
+  which costs one extra GitHub API lookup per added repo.
+
+## [0.1.26] - 2026-12-17
+
+### Added
+
+- Adding a URL now shows a preview first: source, extension ID or repo,
+  installed version when present, and the latest version or release assets.
+  Nothing is tracked or installed until the preview is confirmed.
+
+### Changed
+
+- Page handoff from store listings and GitHub repositories fills the Add field
+  and runs that preview automatically. GitHub repository pages now get the
+  toolbar badge and popup Add button, and the optional injected Add button works
+  on repository pages too.
+- The Extensions list is grouped with action-needed sections first (Updates,
+  New, Needs attention) then Up to date, with filter chips and counts.
+- Adding something already tracked jumps to its existing card instead of
+  showing an error; adding an installed store source shows its installed and
+  latest versions immediately.
+
+## [0.1.25] - 2026-12-17
+
+### Added
+
+- The toolbar popup now lists available updates in compact rows with a
+  per-extension **Update** button and an **Update all** action, so updates can
+  be installed without opening Extainium.
+
 ## [0.1.24] - 2026-12-16
 
 ### Added
