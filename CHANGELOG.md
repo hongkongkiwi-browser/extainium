@@ -5,6 +5,23 @@ All notable changes to Extainium are listed here. Versions match the
 
 ## [Unreleased]
 
+## [0.1.28] - 2026-12-17
+
+### Added
+
+- Store and GitHub listing handoffs now recognize extension IDs tracked from
+  any source. Managed listings show **Open in Extainium** with a checkmark and
+  open the existing card; installed but untracked listings offer **Track this
+  extension**. The page button receives only a label while the worker resolves
+  state from the browser-supplied sender URL, and stale navigation labels are
+  ignored.
+- Supported store previews offer **Add and install** alongside tracking alone.
+  Known feed/CDN permissions are requested in the submit gesture; check,
+  verified CRX download and browser handoff share one operation lock, and a
+  failed handoff preserves the tracked card for retry.
+- Store-listing badges refresh when tracking identity, installs or permissions
+  change, and the options page accepts `?tracked=` to focus an existing card.
+
 ## [0.1.27] - 2026-12-17
 
 ### Fixed
