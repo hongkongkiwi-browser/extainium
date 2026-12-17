@@ -21,7 +21,7 @@ changes the extension ID and breaks updates to existing installations.
 For example, upload a key without putting its contents into a command or log:
 
 ```sh
-gh secret set EXTAINIUM_SIGNING_KEY --repo hongkongkiwi/extainium < /path/to/extainium.pem
+gh secret set EXTAINIUM_SIGNING_KEY --repo hongkongkiwi-browser/extainium < /path/to/extainium.pem
 ```
 
 A fork's newly generated key cannot update copies signed by upstream. To update
@@ -35,7 +35,7 @@ Set the repository variable `EXTAINIUM_EXTENSION_ID` to the extension ID derived
 from that signing key, for example:
 
 ```sh
-gh variable set EXTAINIUM_EXTENSION_ID --repo hongkongkiwi/extainium --body nlaahohpfonfnmgeddgccjkhlajfllgc
+gh variable set EXTAINIUM_EXTENSION_ID --repo hongkongkiwi-browser/extainium --body nlaahohpfonfnmgeddgccjkhlajfllgc
 ```
 
 The workflow refuses a missing key, a mismatched version
@@ -50,7 +50,7 @@ PR, a normal push or an upstream sync. The temporary key file is removed on exit
 ## Weekly upstream sync
 
 `Sync upstream` runs Mondays at 03:23 UTC (11:23 Hong Kong), and can be run
-manually. The workflow is enabled only in `hongkongkiwi/extainium`; change its
+manually. The workflow is enabled only in `hongkongkiwi-browser/extainium`; change its
 repository guard if adopting it in another fork.
 
 Enable GitHub Actions for the fork. In Settings > Actions > General > Workflow

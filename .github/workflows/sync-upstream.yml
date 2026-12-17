@@ -19,7 +19,7 @@ env:
 
 jobs:
   prepare:
-    if: github.repository == 'hongkongkiwi/extainium'
+    if: github.repository == 'hongkongkiwi-browser/extainium'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
