@@ -1,7 +1,7 @@
 // Decisions of the extension pages (options.js, popup.js) that need no DOM, so
 // the node tests cover them (test/ui-logic.test.js). Imports only from lib/.
 
-import { CWS_ORIGINS, parseSourceInput } from "./lib/sources.js";
+import { CWS_ORIGINS, EDGE_UPDATE_URL, parseSourceInput } from "./lib/sources.js";
 
 // "https://host/*" -> "host".
 export const hostOf = (origin) => origin.replace(/^[a-z]+:\/\//, "").replace(/\/\*?$/, "");
@@ -208,4 +208,21 @@ export function listingPresentation(managed, installed) {
 export function storeTrackingChanged(changes) {
   return Object.entries(changes).some(([key, { oldValue, newValue }]) =>
     key.startsWith("repo:") && (oldValue?.extensionId || oldValue?.id) !== (newValue?.extensionId || newValue?.id));
+}
+
+export function canAddAndInstall(input) {
+  try {
+    const source = parseSourceInput(input);
+    return source.source === "cws" || source.source === "updateUrl" && source.updateUrl === EDGE_UPDATE_URL;
+  } catch { return false; }
+}
+
+export function addInstallOrigins(input) {
+  const origins = addOrigins(input);
+  try {
+    if (parseSourceInput(input).updateUrl === EDGE_UPDATE_URL) {
+      origins.push("https://msedgeextensions.sf.tlu.dl.delivery.mp.microsoft.com/*");
+    }
+  } catch { /* Invalid input is rejected by the manager. */ }
+  return origins;
 }

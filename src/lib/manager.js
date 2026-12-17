@@ -574,7 +574,9 @@ async function addSourceRecordNow(record, what) {
 // A CWS item needs the CWS_ORIGINS host permissions (the first check fails without them).
 // assetChoice: optional { name, tag } for a GitHub repo, selected in the preview;
 // it sets the template and links the extension in the same operation.
-export const addRepo = operation(async (input, assetChoice = null) => {
+export const addRepo = operation(addRepoNow);
+
+async function addRepoNow(input, assetChoice = null) {
   const parsed = parseSourceInput(input);
   if (parsed.source === "updateUrl") {
     const ext = (await installedExtensions()).get(parsed.id);
@@ -606,7 +608,19 @@ export const addRepo = operation(async (input, assetChoice = null) => {
     }
   }
   return key;
+}
+
+// Page only. Keep add/check/install in one operation without reentering its lock.
+// Once tracking succeeded, an install failure keeps the record so its card can
+// request a newly discovered CDN permission or retry a failed download.
+export const addAndInstallSource = operation(async (input, onProgress = () => {}) => {
+  const source = parseSourceInput(input);
+  if (source.source === "github") throw new Error("add and install: choose a Chrome or Edge store extension");
+  const key = await addRepoNow(input);
+  try { return { key, ...await installSourceNow(key, onProgress) }; }
+  catch (e) { e.trackedKey = key; throw e; }
 });
+
 
 // Newest stable release with a package asset, else the newest stable release
 // with any asset, else null (the preview's default).

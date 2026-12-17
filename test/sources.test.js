@@ -862,3 +862,39 @@ test("a GitHub asset already tracked under another source is refused and rolled 
   assert.equal(env.store["repo:o/r"], undefined, "the conflicting new record was removed");
   assert.deepEqual((await trackedView()).map((v) => v.key), [`cws:${RSA_ID}`]);
 });
+
+test("Add and install checks, verifies and hands off a store package in one operation", async () => {
+  const env = profile();
+  fakeGithub([]);
+  const crx = fixtureBytes("cws-just-black-3.crx");
+  fakeUpdateServers({ cws: { [JUST_BLACK]: REAL_APPS.get(JUST_BLACK) }, files: { [JUST_BLACK_CODEBASE]: crx } });
+  const result = await manager.addAndInstallSource(JUST_BLACK);
+  assert.equal(result.key, JB_KEY);
+  assert.deepEqual(env.handedOff, [crx]);
+  assert.equal((await trackedView())[0].pendingInstall.version, "3");
+  assert.equal((await trackedView())[0].state, "not-applied", "handoff is not installation evidence");
+  assert.equal((await trackedView())[0].record.installed, null);
+  await assert.rejects(manager.addAndInstallSource(JUST_BLACK), /already tracked/);
+  assert.equal(env.handedOff.length, 1);
+});
+
+test("Add and install preserves tracking if a new package host needs permission", async () => {
+  const env = profile();
+  env.granted.add("https://edge.microsoft.com/*");
+  fakeGithub([]);
+  fakeUpdateServers({ files: {
+    [EDGE_UPDATE_URL]: updatesXml({ appid: RSA_ID, version: "1.0", codebase: "https://example.org/edge.crx" }),
+    "https://example.org/edge.crx": RSA_CRX,
+  } });
+  await assert.rejects(manager.addAndInstallSource(`https://microsoftedge.microsoft.com/addons/detail/${RSA_ID}`), (e) => {
+    assert.equal(e.trackedKey, `url:${RSA_ID}`);
+    return /no host permission/.test(e.message);
+  });
+  assert.equal((await trackedView()).length, 1);
+  assert.equal(env.handedOff.length, 0);
+  env.granted.add("https://example.org/*");
+  await installRelease(`url:${RSA_ID}`);
+  assert.deepEqual(env.handedOff, [RSA_CRX]);
+  await assert.rejects(manager.addAndInstallSource("other/repo"), /choose a Chrome or Edge/);
+  assert.equal((await trackedView()).length, 1);
+});

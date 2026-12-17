@@ -85,3 +85,11 @@ receive only a label; the worker uses the sender URL for both lookup and action.
 
 GitHub repository pages retain their Add badge and preview handoff; managed
 repositories open their existing card using the same recognition flow.
+
+## Add and install
+
+Supported store input offers Add and install alongside tracking alone. Known
+feed/CDN permissions are requested in the submit gesture. Check, verified CRX
+download and browser handoff share one operation lock. Chromium still confirms
+installation. A failed handoff preserves the tracked card for permission grants
+or retry; no additional record is created. GitHub keeps its asset picker.

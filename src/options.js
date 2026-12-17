@@ -1,6 +1,6 @@
 import { STORE_ORIGINS, pageListing, storeButtonEnabled, syncStoreButton } from "./web-store.js";
 import {
-  addRepo, checkAll, checkRepo, chooseAsset, confirmIdentityChange, dismissInstallBlocked, environment, fileKeysView, forgetFileKey,
+  addAndInstallSource, addRepo, checkAll, checkRepo, chooseAsset, confirmIdentityChange, dismissInstallBlocked, environment, fileKeysView, forgetFileKey,
   handOffState, importBackup, installFile, installRelease, installedOverview, linkInstalledToGithub, previewAdd, refreshBadge,
   removeRepo, saveBackup, setGithubToken, setPrereleases, setTemplate, trackInstalled, trackInstalledFile, trackedView,
   whenQueued,
@@ -9,7 +9,7 @@ import { getRepo, getSettings } from "./lib/store.js";
 import { isPackageAsset, matchAssets } from "./lib/releases.js";
 import { friendly } from "./friendly.js";
 import {
-  addOrigins, askOrigins, cardId, checkLine, fileInstallStatus, hostOf, isConversionError, listSections, notAppliedText,
+  addInstallOrigins, canAddAndInstall, addOrigins, askOrigins, cardId, checkLine, fileInstallStatus, hostOf, isConversionError, listSections, notAppliedText,
   offersInstall, plural, previewAnswer, previewNeededOrigins, previewRequest,
 } from "./ui-logic.js";
 import { setTheme, startTheme } from "./theme.js";
@@ -1096,20 +1096,35 @@ function renderPreview() {
     ...(github ? previewGithubDetails(state) : [previewSourceDetails(d)]),
     h("div", { className: "card-actions" },
       h("button", { className: "primary", "data-ctl": "preview-add", onclick: confirmPreview }, "Add to Extainium"),
+      canAddAndInstall(state.input) ? h("button", { className: "primary", "data-ctl": "preview-install", onclick: (e) => confirmPreview(e, true) }, "Add and install") : null,
       h("button", { "data-ctl": "preview-cancel", onclick: cancelPreview }, "Cancel")));
 }
 
-function confirmPreview(e) {
+function confirmPreview(e, install = false) {
   const state = pendingPreview;
   if (!state || state.kind === "permission") return;
   const input = state.input;
   const asset = state.kind === "github" && state.assetName && state.tag ? { name: state.assetName, tag: state.tag } : null;
+  const asked = requestOrigins(install ? addInstallOrigins(input) : [], true);
   act(e.currentTarget, async () => {
-    await addRepo(input, asset);
+    await asked;
+    try {
+      if (install) await addAndInstallSource(input, (text) => say("addStatus", text));
+      else await addRepo(input, asset);
+    } catch (err) {
+      if (err.trackedKey) {
+        pendingPreview = null;
+        $("addInput").value = "";
+        renderPreview();
+        await render();
+        showCard(err.trackedKey);
+      }
+      throw err;
+    }
     pendingPreview = null;
     $("addInput").value = "";
     const label = state.kind === "github" ? `${state.data.owner}/${state.data.repo}` : state.data.sourceLabel;
-    return `Added ${label} to Extainium.`;
+    return install ? "Finish installing in your browser. The card updates when installation completes." : `Added ${label} to Extainium.`;
   }, "addStatus");
 }
 
