@@ -5,6 +5,14 @@ All notable changes to Extainium are listed here. Versions match the
 
 ## [Unreleased]
 
+## [0.1.25] - 2026-12-17
+
+### Added
+
+- The toolbar popup now lists available updates in compact rows with a
+  per-extension **Update** button and an **Update all** action, so updates can
+  be installed without opening Extainium.
+
 ## [0.1.24] - 2026-12-16
 
 ### Added
