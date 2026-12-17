@@ -5,6 +5,30 @@ All notable changes to Extainium are listed here. Versions match the
 
 ## [Unreleased]
 
+## [0.1.27] - 2026-12-17
+
+### Fixed
+
+- A GitHub release asset whose extension ID is already tracked under another
+  record is refused, and the new record is rolled back; the same duplicate-ID
+  guard now covers a file-installed extension and an identity-change
+  confirmation.
+- Add preview keeps a redirect host's permission need so the preview offers
+  Allow access instead of failing repeatedly; stale preview answers are
+  ignored after the input changes, and a new GitHub asset choice is validated
+  before the record is created.
+- Store links keep their slug, giving previews and cards a readable name hint
+  before installation; redirect and browser-version preview errors get their
+  proper friendly text.
+
+### Changed
+
+- Preview decisions, list-filter selection and popup update controls moved
+  into `ui-logic.js` with node tests; page detection and the content script
+  have a consistency test over supported and reserved URLs.
+- README notes that the preview lookup is repeated when Add is confirmed,
+  which costs one extra GitHub API lookup per added repo.
+
 ## [0.1.26] - 2026-12-17
 
 ### Added
