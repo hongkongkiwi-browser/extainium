@@ -9,6 +9,8 @@ const serverName = (host) => host === "edge.microsoft.com" ? "Microsoft Edge Add
 const ServerName = (host) => serverName(host).replace(/^the /, "The ");
 
 const RULES = [
+  [/^add and install: choose a Chrome or Edge store extension$/, () =>
+    "Use a Chrome Web Store or Edge Add-ons listing for Add and install. Add GitHub repositories first, then choose their release asset."],
   // github.js: RateLimitError
   [/rate limit exhausted until (.+?) \(/, (m) =>
     `GitHub's request limit is used up until ${m[1]}. Try again then, or add a GitHub token under Files & settings.`],

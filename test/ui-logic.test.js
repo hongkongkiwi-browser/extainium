@@ -232,3 +232,14 @@ test("store discovery ignores update bookkeeping but follows tracking identity",
   assert.equal(storeTrackingChanged({ "repo:x": { oldValue } }), true);
   assert.equal(storeTrackingChanged({ "repo:x": { oldValue, newValue: { id: "b".repeat(32) } } }), true);
 });
+
+test("Add and install is limited to store input and requests known Edge delivery access", async () => {
+  const { canAddAndInstall, addInstallOrigins } = await import("../src/ui-logic.js");
+  const id = "a".repeat(32);
+  assert.equal(canAddAndInstall(id), true);
+  assert.equal(canAddAndInstall("owner/repo"), false);
+  assert.equal(canAddAndInstall("garbage"), false);
+  const edge = `https://microsoftedge.microsoft.com/addons/detail/example/${id}`;
+  assert.equal(canAddAndInstall(edge), true);
+  assert.deepEqual(addInstallOrigins(edge), ["https://edge.microsoft.com/*", "https://msedgeextensions.sf.tlu.dl.delivery.mp.microsoft.com/*"]);
+});
