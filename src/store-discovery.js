@@ -1,4 +1,4 @@
-import { pageListing, storeListing } from "./web-store.js";
+import { storeListingState } from "./store-listing-state.js";
 
 // Serialize per tab and read its current URL when the task runs. A slow result
 // from an earlier navigation must not leave a badge on the next page.
@@ -7,11 +7,9 @@ export function refreshStoreTab(tabId) {
   const task = (pending.get(tabId) || Promise.resolve()).catch(() => {}).then(async () => {
     try {
       const tab = await chrome.tabs.get(tabId);
-      const listing = pageListing(tab.url);
-      await chrome.action.setBadgeText({ tabId, text: listing ? "+" : null });
-      const title = !listing ? "Extainium"
-        : storeListing(tab.url) ? "Add this extension to Extainium" : "Add this repository to Extainium";
-      await chrome.action.setTitle({ tabId, title });
+      const state = await storeListingState(tab.url);
+      await chrome.action.setBadgeText({ tabId, text: state?.badge ?? null });
+      await chrome.action.setTitle({ tabId, title: state?.label ?? "Extainium" });
     } catch {
       // Closing a tab can race any of the API calls above.
     }

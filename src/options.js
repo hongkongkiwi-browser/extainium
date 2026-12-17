@@ -1377,10 +1377,10 @@ chrome.management.onInstalled.addListener((info) => {
 });
 chrome.management.onUninstalled.addListener(() => render());
 
-Promise.resolve(environment()).then((e) => {
+const startup = Promise.resolve(environment()).then((e) => {
   env = e;
   document.body.dataset.platform = e.platform;
-  render();
+  return render();
 });
 
 // A page handoff fills the Add field and, with ?add=, runs the Add preview at
@@ -1412,3 +1412,11 @@ $("storeButton").addEventListener("click", () => {
   }, "storeStatus");
 });
 renderStoreButton().catch((e) => say("storeStatus", e.message));
+
+const trackedParam = new URLSearchParams(location.search).get("tracked");
+if (trackedParam) {
+  await startup;
+  await render();
+  showCard(trackedParam);
+  history.replaceState(null, "", location.pathname);
+}
