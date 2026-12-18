@@ -132,12 +132,14 @@ export function previewAnswer(request, currentSeq, currentInput, data) {
 
 // The popup's headline for trackedView's view: { state: "empty" | "update" |
 // "attention" | "not-applied" | "current", updates, attention (entries that
-// need a look in Extainium: an identity change, or a server that offers no
-// build to this browser), notApplied (handed off, not applied by the browser
-// yet: trackedView's "not-applied"), headline }.
+// need a look in Extainium: an identity change, no offered build, an unknown
+// state, a missing install or asset, or a failed check), notApplied (handed
+// off, not applied by the browser yet: trackedView's "not-applied"), headline }.
 export function popupSummary(view) {
   const updates = view.filter((v) => v.state === "update");
-  const attention = view.filter((v) => v.state === "identity-change" || v.state === "not-offered");
+  const attention = view.filter((v) => v.state !== "update" && v.state !== "not-applied"
+    && (["identity-change", "not-offered", "unknown", "not-installed", "no-asset", "ambiguous"].includes(v.state)
+      || !!(v.record && v.record.error && !isConversionError(v.record.error))));
   const notApplied = view.filter((v) => v.state === "not-applied");
   const state = !view.length ? "empty" : updates.length ? "update" : attention.length ? "attention" : notApplied.length ? "not-applied" : "current";
   const headline = state === "empty"
@@ -157,6 +159,13 @@ export function popupSummary(view) {
 export function popupUpdateOrigins(updates) {
   return [...new Set(updates.flatMap((v) => v.needsOrigins || []))];
 }
+
+// Update all stops after a hand-off that is still waiting at the prompt when
+// the platform's prompt is modal and arrives at download completion (Android /
+// Titanium); on desktop the download completes only after the prompt is
+// answered, so the next update can start.
+export const pauseUpdateBatch = (platform, entry) =>
+  platform === "android" && !!entry && (entry.state === "not-applied" || !!entry.pendingInstall?.promptAt);
 
 // One popup update row's button state. Busy rows say Updating; while any
 // update runs every update button is blocked.

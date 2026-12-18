@@ -17,8 +17,9 @@ On an extension listing or GitHub repository page, click the Extainium toolbar
 icon and choose **Add this extension to Extainium** or **Add this repository to
 Extainium**. Extainium opens with that address filled in and shows the Add
 preview: source, extension ID or repo, installed version when present, and the
-latest version or release assets. Nothing is tracked or installed until you
-confirm **Add to Extainium**.
+latest version or release assets. If a host permission is still missing, the
+preview offers **Allow access** there. Nothing is tracked or installed until
+you confirm **Add to Extainium**.
 
 Downloads and signatures use the same checks as a link pasted by hand. This
 detects a listing or repository URL, not whether a build is currently offered;
@@ -26,12 +27,16 @@ Extainium checks that in the preview. GitHub repo pages (the repository root or
 its releases) are supported alongside Chrome Web Store and Microsoft Edge
 Add-ons listings.
 
-For a button directly on those pages, open **Files & settings > Add to
-Extainium button > Enable add button**, allow access, then refresh the page.
-**Add to Extainium** opens the same flow. This optional integration is intended
-for ungoogled-chromium; browsers that restrict scripts on their extension store
-may block it. The toolbar action remains available without page access. Disable
-the button in settings and refresh open pages to remove it.
+On the Chrome Web Store, open **Files & settings > Chrome Web Store button >
+Enable store button** and allow access. Where a listing's own **Add to Chrome**
+button is unavailable (grayed out), the content script hides it and puts an
+**Add to Extainium** button in its place; it opens the same flow. Refresh open
+store pages after enabling it. Nothing is added to other pages (including
+GitHub and Edge listings): use the toolbar action above there. This optional
+integration is intended for ungoogled-chromium and Titanium; browsers that
+restrict scripts on their extension store may block it, and the toolbar action
+remains available without page access. Disable the button in settings and
+refresh open store pages to remove it.
 
 ## Install
 
@@ -79,7 +84,8 @@ stays dismissed across updates.
 - **Updates:** a check runs every 6 hours and on demand (**Check all**); the
   toolbar badge counts available updates. Tap **Update** on a card, or update
   from the toolbar popup with **Update** on a row or **Update all**; Titanium
-  asks once to add each extension.
+  asks once to add each extension. A row that still needs host access shows
+  **Allow access** and opens its card first.
 - **Finding extensions:** the Extensions list is grouped with action-needed
   sections first — Updates, New, Needs attention — then Up to date, and filter
   chips narrow the list to one section. Adding an already tracked source jumps
@@ -201,8 +207,13 @@ feeds and download links) and GitHub's release download hosts
 (`objects.githubusercontent.com`, `release-assets.githubusercontent.com`).
 Only when you preview or track such an extension, and after you allow the
 host, it also connects to the Chrome Web Store's update hosts
-(`clients2.google.com`, `clients2.googleusercontent.com`, without cookies) or
-to the extension's own update address. It sends no data anywhere else. The
+(`clients2.google.com`, `clients2.googleusercontent.com`, without cookies), to
+Microsoft Edge Add-ons (`edge.microsoft.com` and Microsoft's delivery hosts
+`msedgeextensions.*.tlu.dl.delivery.mp.microsoft.com`), or to the extension's
+own update address. If an update server redirects to another host, Extainium
+asks for that host when the browser names it, or for `https://*/*` when it
+cannot name it; only then can it connect to arbitrary HTTPS hosts. It sends no
+data anywhere else. The
 optional token is kept in `chrome.storage.local` and sent only to
 `api.github.com`. The backup file contains the signing keys of your
 `.zip`-based extensions: keep it private. Without those keys a reinstall gets

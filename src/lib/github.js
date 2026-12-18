@@ -1,6 +1,7 @@
 // GitHub REST API access. The token is sent only to api.github.com.
 
 import { simplifyReleases } from "./releases.js";
+import { fetchFrom } from "./net.js";
 
 const API = "https://api.github.com";
 
@@ -221,9 +222,14 @@ export async function fetchReleaseFeed(owner, repo) {
 }
 
 async function getBytes(url, init, what) {
-  const res = await fetch(url, { credentials: "omit", ...init });
-  if (!res.ok) throw new Error(`download ${what}: HTTP ${res.status} from ${url}`);
-  return new Uint8Array(await res.arrayBuffer());
+  try {
+    const res = await fetchFrom(url, init);
+    return new Uint8Array(await res.arrayBuffer());
+  } catch (e) {
+    const error = new Error(`download ${what}: ${e.message}`);
+    if (e.neededOrigins) error.neededOrigins = e.neededOrigins;
+    throw error;
+  }
 }
 
 export function sha256Hex(bytes) {

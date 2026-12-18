@@ -64,7 +64,7 @@ const RULES = [
     `${m[1]} offers no build of this extension to this browser, so there is nothing to install.`],
   [/^install url:\S+: the update server offers nothing newer than the installed version (\S+)/, (m) =>
     `Version ${m[1]} is already the newest one its update server offers.`],
-  [/^(?:check|preview) url:\S+: (\S+) lists no update for this extension/, (m) =>
+  [/(?:^|: )(?:check|preview) url:\S+: (\S+) lists no update for this extension/, (m) =>
     `${m[1]} does not list this extension in its update feed. The author may have moved it; check the extension's homepage.`],
   [/the announced codebase is not an https URL/, () =>
     "The update server points to a download that is not https, so Extainium does not use it."],
@@ -120,9 +120,19 @@ const RULES = [
   // manager.js: the repo was removed while its install or key ran
   [/^(?:install|sign) (\S+): the repo is no longer tracked/, (m) =>
     `${m[1]} is no longer tracked, so nothing was installed. Add it again to install it.`],
+  [/^get tracked repo: "([^"]+)" is not tracked/, (m) =>
+    `${m[1]} is no longer tracked, so nothing was installed. Add it again to install it.`],
   // manager.js installFile with a file key that is gone (e.g. moved to a tracked repo meanwhile)
-  [/^install .*: no file key is stored for extension (\S+)/, (m) =>
+  [/(?:^|: )no file key is stored for extension (\S+)/, (m) =>
     `The key of extension ${m[1]} is no longer stored. Choose the key again: once that extension is tracked, its key is listed under its repo.`],
+  [/^track \S+: the file's key \(extension \S+\) is already the signing key of (\S+)/, (m) =>
+    `That file's key already belongs to ${m[1]}. Track the file under ${m[1]} or sign it with another key.`],
+  [/^confirm identity change of \S+: no identity change is pending/, () =>
+    "There is no extension ID change waiting to be confirmed."],
+  [/^migrate storage: unknown schema/, () =>
+    "Extainium's saved data uses a format this version does not know. Update Extainium, or restore a backup under Files & settings."],
+  [/^fetch \S+ releases: next page link leaves /, () =>
+    "GitHub sent a repository link Extainium cannot follow. Try again later."],
   [/signing key was replaced meanwhile; try again/, () => "The signing key changed while this ran. Try again."],
   // manager.js saveBackup: the browser refused to start the download
   [/^save backup /, () => "The backup was not saved: the browser did not start the download. Tap Export to try again."],
@@ -130,7 +140,7 @@ const RULES = [
   [/^import backup|^backup /, () =>
     "This file is not an Extainium backup, or it is damaged. Choose a file made with Export."],
   // releases.js asset template
-  [/^asset template:/, () =>
+  [/^(?:derive )?asset template:/, () =>
     "That file name template is not valid. Use {version} for the version and * for any text, for example uBlock0_{version}.chromium.zip."],
   // manager.js install guards
   [/^add repo: invalid asset choice for \S+$/, () =>

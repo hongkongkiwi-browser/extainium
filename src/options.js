@@ -1,4 +1,5 @@
-import { STORE_ORIGINS, pageListing, storeButtonEnabled, syncStoreButton } from "./web-store.js";
+import { STORE_ORIGINS, pageListing, setStoreButtonEnabled, storeButtonEnabled, syncStoreButton } from "./web-store.js";
+import { EDGE_STORE_ORIGIN } from "./lib/sources.js";
 import {
   addAndInstallSource, addRepo, checkAll, checkRepo, chooseAsset, confirmIdentityChange, dismissInstallBlocked, environment, fileKeysView, forgetFileKey,
   handOffState, importBackup, installFile, installRelease, installedOverview, linkInstalledToGithub, previewAdd, refreshBadge,
@@ -1410,20 +1411,24 @@ if (autoInput || storeInput) {
   else $("addInput").focus();
 }
 async function renderStoreButton() {
-  $("storeButton").textContent = await storeButtonEnabled() ? "Disable add button" : "Enable add button";
+  $("storeButton").textContent = await storeButtonEnabled() ? "Disable store button" : "Enable store button";
 }
 $("storeButton").addEventListener("click", () => {
-  const disabling = $("storeButton").textContent === "Disable add button";
+  const disabling = $("storeButton").textContent === "Disable store button";
   // Request in the click gesture, before awaiting anything.
   const request = disabling ? null : chrome.permissions.request({ permissions: ["scripting"], origins: STORE_ORIGINS });
   act($("storeButton"), async () => {
     if (disabling) {
-      await chrome.scripting.unregisterContentScripts({ ids: ["extainium-web-store"] });
-      await chrome.permissions.remove({ origins: STORE_ORIGINS });
-    } else if (!await request) return "Add button permission was declined.";
+      await setStoreButtonEnabled(false);
+      await syncStoreButton();
+      await chrome.permissions.remove({ permissions: ["scripting"], origins: [...STORE_ORIGINS, EDGE_STORE_ORIGIN] });
+    } else {
+      if (!await request) return "Store button permission was declined.";
+      await setStoreButtonEnabled(true);
+    }
     await syncStoreButton();
     await renderStoreButton();
-    return disabling ? "Add button disabled. Refresh open pages." : "Add button enabled. Refresh open store and GitHub pages.";
+    return disabling ? "Store button disabled. Refresh open store pages." : "Store button enabled. Refresh open Chrome Web Store pages.";
   }, "storeStatus");
 });
 renderStoreButton().catch((e) => say("storeStatus", e.message));

@@ -84,7 +84,10 @@ async function idOfKey(pkcs8) {
 // a permission (record.redirectOrigins, see rememberOrigins).
 function neededOrigins(record) {
   const redirects = record.redirectOrigins || [];
-  if (record.source === "cws") return [...CWS_ORIGINS, ...redirects];
+  if (record.source === "cws") {
+    const codebase = record.latest && record.latest.codebase ? [originOf(record.latest.codebase)] : [];
+    return [...CWS_ORIGINS, ...codebase, ...redirects];
+  }
   if (record.source !== "updateUrl") return [];
   return [originOf(record.updateUrl), ...(record.latest && record.latest.codebase ? [originOf(record.latest.codebase)] : []), ...redirects];
 }
@@ -258,7 +261,7 @@ const isHttpsUrl = (url) => {
 // (an https update URL), "github" (linked to a repo) or null.
 function canTrackOf(ext, kind) {
   if (kind === "cws") return "cws";
-  if (kind === "selfUpdating") return isHttpsUrl(ext.updateUrl) ? "updateUrl" : null;
+  if (kind === "selfUpdating") return isHttpsUrl(ext.updateUrl) ? "updateUrl" : "github";
   return kind === "unmanaged" ? "github" : null;
 }
 
@@ -541,6 +544,16 @@ async function checkSourcesNow(records) {
   return results;
 }
 
+// Inside the state lock: refuses a second record for extensionId (exceptKey is
+// the record being written). AGENTS: one record per extension ID.
+async function assertExtensionIdFree(extensionId, exceptKey, what) {
+  for (const r of await listRepos()) {
+    if (repoKey(r) !== exceptKey && r.extensionId === extensionId) {
+      throw new Error(`${what}: extension ${extensionId} is already tracked as ${repoKey(r)}`);
+    }
+  }
+}
+
 // Adds a record and runs its first check. When that fails, the record is
 // removed again, unless it still needs host permissions (needsOrigins: a
 // missing permission or a redirect to a host without one): then it stays with
@@ -593,6 +606,7 @@ async function addRepoNow(input, assetChoice = null) {
   if (assetChoice !== null && (typeof assetChoice !== "object" || typeof assetChoice.name !== "string" || typeof assetChoice.tag !== "string")) {
     throw new Error(`add repo: invalid asset choice for ${key}`);
   }
+  const hadKey = !!(await getSigningKey(key));
   await withStateLock(async () => {
     if (await findRepo(key)) throw new Error(`add repo: ${key} is already tracked`);
     await putRepo(newRecord(owner, repo));
@@ -602,7 +616,10 @@ async function addRepoNow(input, assetChoice = null) {
     try {
       await setTemplateNow(key, deriveTemplate(assetChoice.name, assetChoice.tag));
     } catch (e) {
-      await withStateLock(() => removeRepoRecord(key));
+      await withStateLock(async () => {
+        await removeRepoRecord(key);
+        if (!hadKey && (await getSigningKey(key))) await removeSigningKey(key);
+      });
       await refreshBadge();
       throw e;
     }
@@ -665,6 +682,7 @@ export async function previewAdd(input) {
         if (!app) throw new Error("the update server's answer has no entry for this extension");
         const result = readUpdatecheck(app, { needHashAndSize: true });
         if (result.kind === "update") latest = result.latest;
+        else if (result.malware) unavailable = { malware: true };
         else if (ext) latest = { version: ext.version, codebase: null, size: null, hash: null };
         else unavailable = { malware: result.malware };
       } else {
@@ -677,6 +695,7 @@ export async function previewAdd(input) {
         if (!app) throw new Error(`${new URL(parsed.updateUrl).host} lists no update for this extension`);
         const result = readUpdatecheck(edgeUpdatecheck(app, parsed.updateUrl), { needHashAndSize: false });
         if (result.kind === "update") latest = result.latest;
+        else if (result.malware) unavailable = { malware: true };
         else if (version) latest = { version, codebase: null, size: null, hash: null };
         else unavailable = { malware: result.malware };
       }
@@ -1032,7 +1051,7 @@ async function handOff(crx, { repoKey: key, extensionId, manifest, installed, cl
   const end = await withStateLock(async () => {
     let e = await getInstall(token);
     if (!e) return null;
-    if (failure) {
+    if (failure && !e.confirmedAt) {
       e = { ...e, version: null, signedWith: null }; // a failed download installs nothing
       if (e.downloadId === null) await removeInstall(token);
       else await storeInstall(await deleteCopy(e));
@@ -1040,6 +1059,14 @@ async function handOff(crx, { repoKey: key, extensionId, manifest, installed, cl
       return null;
     }
     const now = Date.now();
+    if (failure) {
+      // The browser already confirmed this install before the download call
+      // failed (e.g. an early management.onInstalled): keep the confirmation.
+      e = await deleteCopy({ ...e, downloadDone: true, promptAt: e.promptAt ?? now }, { quiet: true });
+      await storeInstall(e);
+      await deleteReleasedKeys(now);
+      return e;
+    }
     // Its prompt is up now; earlier pending entries stay (any of them may still apply).
     e = { ...e, downloadDone: true, promptAt: e.promptAt ?? now };
     if (needsFlag && !e.confirmedAt && e.version && e.startedAt && e.promptAt - e.startedAt < INSTALL_REFUSED_MS) e.refusalCandidate = true;
@@ -1055,7 +1082,7 @@ async function handOff(crx, { repoKey: key, extensionId, manifest, installed, cl
   if (end && end.refusalCandidate) watchRefusal(token).catch((e) => console.error("[Extainium] check refused install:", e));
   await armSweep();
   await refreshBadge();
-  if (failure) throw failure;
+  if (failure && !(end && end.confirmedAt)) throw failure;
   return { token, promptAt: end ? end.promptAt : null, confirmed: !!(end && end.confirmedAt), fromVersion };
 }
 
@@ -1127,7 +1154,9 @@ export async function handleExtensionInstalled(info) {
     await settleInstalled(info, ofVersion, prompted.length ? prompted : flying, now, retry);
   });
   await refreshBadge();
-  await retryDeletes(retry);
+  // Not awaited: confirmation state is committed; the copy cleanup retry runs
+  // separately (the sweep retries failed deletions as well).
+  if (retry.length) retryDeletes(retry).catch((e) => console.error("[Extainium] delete CRX copy:", e));
 }
 
 // The unconfirmed entries of extension id at version, newest prompt first (promptOrder); inside the lock.
@@ -1342,12 +1371,14 @@ function identityError(key, record) {
 // that record returned.
 async function claimLocked({ key, change }, extensionId, exts) {
   const r = await getRepo(key);
-  if (r.extensionId && r.extensionId !== extensionId && exts.has(r.extensionId)) {
+  if (r.extensionId === extensionId) return null;
+  await assertExtensionIdFree(extensionId, key, `install ${key}`);
+  if (r.extensionId && exts.has(r.extensionId)) {
     const next = { ...r, identityChange: { from: r.extensionId, to: extensionId, ...change } };
     await putRepo(next);
     return next;
   }
-  if (r.extensionId !== extensionId) await putRepo({ ...r, extensionId });
+  await putRepo({ ...r, extensionId });
   return null;
 }
 
@@ -1475,7 +1506,7 @@ export const linkInstalledToGithub = operation(async (id, text) => {
   const ext = (await installedExtensions()).get(id);
   if (!ext) throw new Error(`${what}: no installed extension has this ID`);
   const kind = installedKind(ext, null);
-  if (kind !== "unmanaged") {
+  if (kind !== "unmanaged" && !(kind === "selfUpdating" && !isHttpsUrl(ext.updateUrl))) {
     throw new Error(`${what}: ${ext.name} ${kind === "browser" ? "is provided by the browser" : `updates from its own update URL ${ext.updateUrl}; track it instead`}`);
   }
   return addSourceRecordNow({ ...newRecord(owner, repo), extensionId: id }, what);
@@ -1672,7 +1703,7 @@ export const removeRepo = operation(async (key, uninstall) => {
       await deleteReleasedKeys();
     }
   });
-  await releaseUnusedOrigins();
+  await releaseUnusedOriginsNow();
   await refreshBadge();
 });
 
@@ -1692,7 +1723,7 @@ function patternCovers(p, o) {
 // removal), so Extainium does not keep access it no longer uses. Required hosts
 // (manifest host_permissions) stay; a granted pattern stays while it covers an
 // origin some record needs.
-export async function releaseUnusedOrigins() {
+async function releaseUnusedOriginsNow() {
   const required = new Set(chrome.runtime.getManifest().host_permissions || []);
   const needed = (await listRepos()).flatMap(neededOrigins);
   // The optional store-page button owns its host grant independently of records.
@@ -1704,6 +1735,8 @@ export async function releaseUnusedOrigins() {
   const unused = origins.filter((p) => !required.has(p) && !needed.some((o) => patternCovers(p, o)));
   if (unused.length) await chrome.permissions.remove({ origins: unused });
 }
+
+export const releaseUnusedOrigins = operation(releaseUnusedOriginsNow);
 
 // Repos and keys are read in one locked snapshot (event handlers may delete a
 // released key meanwhile), so a repo is never exported without its key.

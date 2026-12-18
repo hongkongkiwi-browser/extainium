@@ -399,7 +399,7 @@ test("installedOverview groups every installed extension by kind with its track 
     "E policy": ["browser", null, null, [], null, "clients2.google.com"],
     Titanium: ["browser", null, null, [], null, null],
     "F linked": ["tracked", null, "o/r", [], null, null],
-    "G http": ["selfUpdating", null, null, [], null, "example.org"],
+    "G http": ["selfUpdating", "github", null, [], null, "example.org"],
   });
 });
 
@@ -823,6 +823,16 @@ test("previewAdd lists a GitHub repo's latest package assets without tracking it
 
   await addRepo("o/r");
   assert.deepEqual(await previewAdd("https://github.com/o/r/releases"), { kind: "existing", key: "o/r" });
+});
+
+test("previewAdd reports a malware flag even when the extension is installed", async () => {
+  const MAL = "b".repeat(32);
+  profile({ extensions: [cwsExt(MAL, "1.0", "Flagged")] });
+  fakeGithub([]);
+  const app = `<app appid="${MAL}" status="ok"><updatecheck status="ok" _malware="true" codebase="https://clients2.googleusercontent.com/crx/blobs/X/${MAL.toUpperCase()}.crx" version="2.0" size="1" hash_sha256="${"0".repeat(64)}"/></app>`;
+  fakeUpdateServers({ cws: { [MAL]: app } });
+  const p = await previewAdd(MAL);
+  assert.deepEqual([p.state, p.unavailable], ["not-offered", { malware: true }]);
 });
 
 test("addRepo with the preview's asset choice sets the template and links the extension", async () => {

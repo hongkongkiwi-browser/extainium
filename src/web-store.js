@@ -1,9 +1,9 @@
-import { parseSourceInput, edgeListingId, EDGE_STORE_ORIGIN, sourceSlug } from "./lib/sources.js";
+import { parseSourceInput, edgeListingId, sourceSlug } from "./lib/sources.js";
+import { setSettings } from "./lib/store.js";
 
 export const STORE_ORIGIN = "https://chromewebstore.google.com/*";
-export const GITHUB_ORIGIN = "https://github.com/*";
-export const STORE_ORIGINS = [STORE_ORIGIN, EDGE_STORE_ORIGIN];
-export const PAGE_SCRIPT_MATCHES = [...STORE_ORIGINS, GITHUB_ORIGIN];
+export const STORE_ORIGINS = [STORE_ORIGIN];
+export const PAGE_SCRIPT_MATCHES = STORE_ORIGINS;
 const SCRIPT_ID = "extainium-web-store";
 
 // GitHub path prefixes that are not repository owners.
@@ -59,14 +59,39 @@ export function pageOptionsUrl(raw, { auto = true } = {}) {
   return chrome.runtime.getURL(`options.html?${param}=${encodeURIComponent(listing)}`);
 }
 
+// The user's explicit setting; before 0.1.29 (no stored setting) an existing
+// registration means it was enabled.
+async function storeButtonOn() {
+  const { settings } = await chrome.storage.local.get("settings");
+  if (settings && typeof settings.storeButton === "boolean") return settings.storeButton;
+  if (!chrome.scripting) return false;
+  return (await chrome.scripting.getRegisteredContentScripts({ ids: [SCRIPT_ID] })).length > 0;
+}
+
+export async function setStoreButtonEnabled(on) {
+  return setSettings({ storeButton: !!on });
+}
+
 export async function storeButtonEnabled() {
-  return chrome.permissions.contains({ permissions: ["scripting"], origins: STORE_ORIGINS });
+  return (await storeButtonOn()) && chrome.permissions.contains({ permissions: ["scripting"], origins: STORE_ORIGINS });
 }
 
 export async function syncStoreButton() {
-  const enabled = await storeButtonEnabled();
-  if (!chrome.scripting || !(await chrome.permissions.contains({ permissions: ["scripting"] }))) return;
+  const { settings } = await chrome.storage.local.get("settings");
+  const stored = settings && typeof settings.storeButton === "boolean";
+  if (!chrome.scripting) {
+    if (stored && settings.storeButton) await setStoreButtonEnabled(false);
+    return;
+  }
   const scripts = await chrome.scripting.getRegisteredContentScripts({ ids: [SCRIPT_ID] });
+  let on = stored ? settings.storeButton : scripts.length > 0;
+  if (!stored) await setStoreButtonEnabled(on);
+  const allowed = await chrome.permissions.contains({ permissions: ["scripting"], origins: STORE_ORIGINS });
+  if (on && !allowed) {
+    on = false;
+    await setStoreButtonEnabled(false);
+  }
+  const enabled = on && allowed;
   if (enabled && scripts.length && JSON.stringify(scripts[0].matches) !== JSON.stringify(PAGE_SCRIPT_MATCHES)) {
     await chrome.scripting.unregisterContentScripts({ ids: [SCRIPT_ID] });
     scripts.length = 0;

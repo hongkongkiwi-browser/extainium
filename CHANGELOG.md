@@ -5,6 +5,27 @@ All notable changes to Extainium are listed here. Versions match the
 
 ## [Unreleased]
 
+## [0.1.29] - 2026-12-17
+
+### Fixed
+
+- The optional page button no longer floats over store or GitHub pages. It now
+  takes over a grayed-out **Add to Chrome** button on Chrome Web Store listings
+  only (localized labels included), applying the worker's listing label; the
+  setting is explicit, disabling releases the scripting and host permissions,
+  and a broader host grant no longer re-enables it.
+- The toolbar popup handoff opens the preview before asking for missing host
+  permissions; update rows missing host access open their card, popup renders
+  ignore stale overlaps, unknown/failed/uninstalled records count as needing
+  attention, and Update all stops at the Android/Titanium prompt.
+- Refuses a second tracked record for an extension ID on install claims too and
+  rolls back a new signing key when an Add asset choice fails.
+- Treats malware flags on installable CWS/update answers (and previews) as not
+  offered; runs unused-origin cleanup under the operation lock; routes GitHub
+  asset downloads through the HTTPS/redirect checks; caps zip inflation; keeps
+  key material out of errors; allows linking plain-HTTP update_url extensions;
+  accepts scheme-less Edge links; and maps more lib errors in friendly text.
+
 ## [0.1.28] - 2026-12-17
 
 ### Added
@@ -186,7 +207,13 @@ First public release. Extainium is a fork of jqssun's
 - Added self-updates from this repository's latest release.
 - Added clean-up of the downloaded `.crx` copies after each install.
 
-[Unreleased]: https://github.com/edxeth/extainium/compare/v0.1.21...HEAD
+[Unreleased]: https://github.com/edxeth/extainium/compare/v0.1.29...HEAD
+[0.1.29]: https://github.com/edxeth/extainium/compare/v0.1.28...v0.1.29
+[0.1.28]: https://github.com/edxeth/extainium/compare/v0.1.27...v0.1.28
+[0.1.27]: https://github.com/edxeth/extainium/compare/v0.1.26...v0.1.27
+[0.1.26]: https://github.com/edxeth/extainium/compare/v0.1.25...v0.1.26
+[0.1.25]: https://github.com/edxeth/extainium/compare/v0.1.24...v0.1.25
+[0.1.24]: https://github.com/edxeth/extainium/compare/v0.1.21...v0.1.24
 [0.1.21]: https://github.com/edxeth/extainium/compare/v0.1.20...v0.1.21
 [0.1.20]: https://github.com/edxeth/extainium/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/edxeth/extainium/compare/v0.1.18...v0.1.19

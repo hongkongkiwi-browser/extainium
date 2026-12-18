@@ -41,25 +41,36 @@ Phone: single column, max 720px (desktop: see Build decisions), fluid padding cl
 
 ## Popup and icon
 
-- Popup: brand row, a status circle with the headline (update count / N updates not applied yet (neutral circle) / All up to date / No tracked extensions), a last-check line, one compact list of the repos with updates (36px avatar, installed → latest, one Update button per row), an inline error box, then Update all (when updates are available), Check all and Open Extainium. Update all and each row's Update install in the popup itself without opening Extainium: the click asks the needed hosts in its gesture, installs run one at a time, and a failure stays as an error line on that row. With updates available Update all is the primary action and Open Extainium is secondary.
+- Popup: brand row, a status circle with the headline (update count / N updates not applied yet (neutral circle) / All up to date / No tracked extensions), a last-check line, one compact list of the repos with updates (36px avatar, installed → latest, one Update button per row), an inline error box, then Update all (when updates are available), Check all and Open Extainium. Update all and each row's Update install in the popup itself without opening Extainium: installs run one at a time, and a failure stays as an error line on that row. A row that still needs host access offers **Allow access** and opens its card in Extainium, where the click asks for the permission. Update all stops after an install still waiting at the Android/Titanium prompt, so a second prompt cannot replace it. With updates available Update all is the primary action and Open Extainium is secondary.
 - Icon: an accent-blue block with one connector knob and a white up arrow. Source `src/icons/icon.svg`; the PNGs are made with `rsvg-convert -w N -h N src/icons/icon.svg -o src/icons/icon-N.png` for N = 16, 32, 48, 128.
 
 ## Store and GitHub page handoff
 
 The toolbar popup offers **Add this extension to Extainium** on a supported
 store listing and **Add this repository to Extainium** on a GitHub repository
-page (repo root or releases). It requests needed update hosts in the popup
-click, then opens Extensions with the canonical URL filled in and the Add
-preview runs automatically; a declined permission opens with the field filled
-only. The preview asks for confirmation before tracking; installation still
-requires the card's install action and the browser's approval.
+page (repo root or releases). It opens Extensions with the canonical URL filled
+in and the Add preview runs automatically; when an update host permission is
+missing, the preview shows **Allow access**, which asks for it in that click
+(the popup does not request permissions itself, because a permission prompt can
+close it before the tab opens). The preview asks for confirmation before
+tracking; installation still requires the card's install action and the
+browser's approval.
 
-Files & settings offers an optional **Add to Extainium button** (scripting and
-store host access requested on Enable). A dynamically registered content script
-adds **Add to Extainium** to supported store listings and GitHub repository
-pages and follows navigation. The worker validates the browser-supplied
-top-frame sender URL before opening the form. Disabling unregisters the script
-and releases the host; open pages need a refresh.
+Files & settings offers an optional **Chrome Web Store button** (scripting and
+Chrome Web Store host access requested on Enable). A dynamically registered
+content script runs on Chrome Web Store detail pages only. It never injects a
+floating button: where the store's own **Add to Chrome** (or mobile **Add to
+Desktop**) button is unavailable — disabled, aria-disabled, pointer-events
+none or dimmed — it hides that button and puts a styled copy in its place,
+labelled with the worker's listing label (**Add to Extainium**, **Open in
+Extainium** or **Track this extension**), handing the page off. Only one button
+is taken over per listing. The store button's content, label and disabled
+state are never mutated; it is only hidden while the copy is shown, so when
+the store later enables or relabels it (or the listing is left) the copy is
+removed and the store button shown again. GitHub and Edge pages stay untouched
+(their handoff stays in the toolbar popup). The worker validates the
+browser-supplied top-frame sender URL before opening the form. Disabling
+unregisters the script and releases the host; open store pages need a refresh.
 
 Edge Add-ons listings use `url:<id>` records with Microsoft's update service,
 so backup, verification, permission requests and update checks reuse the
@@ -78,7 +89,7 @@ user opens the popup; no browsing permission is added. Closed tabs are benign.
 
 ## Managed store listings
 
-The popup, page button and badge resolve listing IDs across all tracked sources.
+The popup, Chrome Web Store page button and badge resolve listing IDs across all tracked sources.
 Managed listings show Open in Extainium and a checkmark, and open the existing
 card. Installed but untracked listings offer Track this extension. Page scripts
 receive only a label; the worker uses the sender URL for both lookup and action.

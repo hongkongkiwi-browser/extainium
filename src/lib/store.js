@@ -19,7 +19,7 @@
 //                      without a repo; written once, moved to "key:" when tracked
 //   "install:<token>"  a CRX handed to the browser, until its install is
 //                      confirmed and its downloaded copy deleted (manager.js)
-//   "settings"         { githubToken, theme, observedScheme }
+//   "settings"         { githubToken, theme, observedScheme, storeButton }
 //   "schema"           storage format version (SCHEMA)
 // Every read-modify-write runs inside withStateLock, a Web Lock shared by the
 // service worker and the extension pages, so no write is based on a stale read.
@@ -253,9 +253,10 @@ export function patchRepo(key, patch) {
 // observedScheme: "light" | "dark" | null, what prefers-color-scheme reported
 // in the options page (a tab); the popup, whose own report can differ, uses it
 // while theme is "system".
+// storeButton: whether the Chrome Web Store page button is enabled.
 export async function getSettings() {
   const { settings } = await chrome.storage.local.get("settings");
-  return { githubToken: "", theme: "system", observedScheme: null, ...settings };
+  return { githubToken: "", theme: "system", observedScheme: null, storeButton: false, ...settings };
 }
 
 export function setSettings(patch) {
@@ -429,7 +430,11 @@ const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 const show = (v) => (JSON.stringify(v) ?? String(v)).slice(0, 80);
 
 async function checkKey(where, b64) {
-  if (typeof b64 !== "string" || !BASE64_RE.test(b64)) throw new Error(`${where}: key is not base64: ${show(b64)}`);
+  if (typeof b64 !== "string" || !BASE64_RE.test(b64)) {
+    // Never include key material in an error or log line.
+    const what = typeof b64 === "string" ? `${b64.length} characters` : typeof b64;
+    throw new Error(`${where}: key is not base64 (${what})`);
+  }
   const { spki } = await importSigningKey(base64Decode(b64)).catch((e) => {
     throw new Error(`${where}: key does not import (${e.message})`);
   });

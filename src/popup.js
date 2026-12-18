@@ -1,7 +1,9 @@
 import { storeListingState, storeTargetUrl } from "./store-listing-state.js";
-import { installRelease, trackedView } from "./lib/manager.js";
+import { installRelease, environment, trackedView } from "./lib/manager.js";
 import { friendly } from "./friendly.js";
-import { addOrigins, askOrigins, checkLine, plural, popupRowUpdate, popupSummary, popupUpdateAllState, popupUpdateOrigins } from "./ui-logic.js";
+import {
+  checkLine, pauseUpdateBatch, plural, popupRowUpdate, popupSummary, popupUpdateAllState, popupUpdateOrigins,
+} from "./ui-logic.js";
 import { startTheme } from "./theme.js";
 
 const $ = (id) => document.getElementById(id);
@@ -50,48 +52,65 @@ const updateErrors = new Map();
 let updatingAll = false;
 let currentUpdates = [];
 
+// Opens a record's card in Extainium (used when a host permission is missing:
+// the card's Allow access button asks for it in its own click). A permission
+// prompt inside the popup can close the popup before the action runs.
+function openCard(key) {
+  return chrome.tabs.create({ url: chrome.runtime.getURL(`options.html?tracked=${encodeURIComponent(key)}`) })
+    .then(() => window.close(), (e) => showErrors([e.message]));
+}
+
 function updateButton(v) {
   const title = titleOf(v);
   const { busy, blocked } = popupRowUpdate(v.key, updating, updatingAll);
+  const needsHost = popupUpdateOrigins([v]).length > 0;
+  const label = needsHost ? "Allow access" : busy ? "Updating…" : "Update";
   return h("button", {
     className: `row-action${blocked ? "" : " primary"}`,
-    "data-ctl": "update", "aria-label": `Update ${title}`,
+    "data-ctl": needsHost ? "allow" : "update", "aria-label": `${needsHost ? "Allow access for" : "Update"} ${title}`,
     "aria-disabled": String(blocked), "aria-busy": String(busy),
     onclick: () => {
       if (popupRowUpdate(v.key, updating, updatingAll).blocked) return;
-      // chrome.permissions.request needs the click's gesture: ask before any await.
-      const asked = askOrigins((req) => chrome.permissions.request(req), popupUpdateOrigins([v]), { required: false });
-      runUpdates([v], asked, false);
+      if (needsHost) { openCard(v.key); return; }
+      runUpdates([v], Promise.resolve(true), false);
     },
-  }, busy ? "Updating…" : "Update");
+  }, label);
 }
 
 async function runUpdates(entries, asked, all) {
   if (all) updatingAll = true;
   else for (const v of entries) updating.add(v.key);
-  for (const v of entries) updateErrors.delete(v.key);
-  await render();
   try {
-    await asked;
+    const platform = all ? (await environment().catch(() => ({}))).platform : null;
+    for (const v of entries) updateErrors.delete(v.key);
+    await render().catch(() => {});
+    try {
+      await asked;
+    } catch (e) {
+      for (const v of entries) updateErrors.set(v.key, friendly(e, { retry: "Update" }));
+      return;
+    }
     for (const v of entries) {
       updating.add(v.key);
-      await render();
+      await render().catch(() => {});
       try {
         await installRelease(v.key);
       } catch (e) {
         updateErrors.set(v.key, friendly(e, { retry: "Update" }));
       } finally {
         updating.delete(v.key);
-        await render();
+        await render().catch(() => {});
+      }
+      // On Android/Titanium a second hand-off would replace an unanswered prompt.
+      if (all) {
+        const view = await trackedView().catch(() => []);
+        if (pauseUpdateBatch(platform, view.find((x) => x.key === v.key))) break;
       }
     }
-  } catch (e) {
-    const first = entries[0];
-    if (first) updateErrors.set(first.key, friendly(e, { retry: "Update" }));
   } finally {
     updatingAll = false;
     for (const v of entries) updating.delete(v.key);
-    await render();
+    await render().catch(() => {});
   }
 }
 
@@ -123,7 +142,15 @@ function updateRow(v) {
 function attentionRow(v) {
   const why = v.state === "identity-change"
     ? `${v.record.identityChange.tag || v.record.identityChange.asset} installs as a new extension. Review in Extainium.`
-    : `${v.source === "cws" ? "The Chrome Web Store" : v.sourceLabel || "Its update server"} offers no build to this browser. Review in Extainium.`;
+    : v.state === "not-installed"
+      ? "Not installed yet. Install it in Extainium."
+      : v.state === "no-asset" || v.state === "ambiguous"
+        ? "Choose the release file in Extainium."
+        : v.state === "unknown"
+          ? "This extension has not been checked successfully yet. Review in Extainium."
+          : v.record && v.record.error && v.state !== "not-offered"
+            ? `${friendly(v.record.error).text} Review in Extainium.`
+            : `${v.source === "cws" ? "The Chrome Web Store" : v.sourceLabel || "Its update server"} offers no build to this browser. Review in Extainium.`;
   return h("li", {},
     avatar(v),
     h("div", { className: "row-text" },
@@ -131,8 +158,11 @@ function attentionRow(v) {
       h("span", { className: "versions-line attention" }, why)));
 }
 
+let renderSeq = 0;
 async function render() {
+  const seq = ++renderSeq;
   const view = await trackedView();
+  if (seq !== renderSeq) return;
   const { state, updates, attention, notApplied, headline: summary } = popupSummary(view);
   currentUpdates = updates;
   document.body.dataset.state = state;
@@ -150,6 +180,7 @@ async function render() {
   $("open").className = all.openPrimary ? "primary" : "";
   $("updates").replaceChildren(...updates.map(updateRow), ...attention.map(attentionRow), ...notApplied.map(row));
   const { lastCheck } = await chrome.storage.local.get("lastCheck");
+  if (seq !== renderSeq) return;
   const tracked = state === "current" ? `${plural(view.length, "extension", "extensions")} tracked · ` : "";
   $("lastCheck").textContent = state === "empty" ? "" : tracked + checkLine(lastCheck, view, when);
   $("lastCheck").hidden = !$("lastCheck").textContent;
@@ -158,9 +189,9 @@ async function render() {
 $("updateAll").addEventListener("click", () => {
   if (!currentUpdates.length || updatingAll || updating.size > 0) return;
   const entries = currentUpdates;
-  // chrome.permissions.request needs the click's gesture: ask before any await.
-  const asked = askOrigins((req) => chrome.permissions.request(req), popupUpdateOrigins(entries), { required: false });
-  runUpdates(entries, asked, true);
+  const missing = entries.find((v) => popupUpdateOrigins([v]).length > 0);
+  if (missing) { openCard(missing.key); return; }
+  runUpdates(entries, Promise.resolve(true), true);
 });
 
 // #error is a persistent alert region; it is empty when there is nothing to say.
@@ -198,6 +229,12 @@ $("check").addEventListener("click", async () => {
 $("open").addEventListener("click", () => chrome.runtime.openOptionsPage());
 
 startTheme({ observe: false });
+// An install started here is confirmed by the worker (storage) while this
+// popup may still be open behind the browser's prompt; show the result at once.
+const refresh = () => render().catch(() => {});
+chrome.storage.onChanged.addListener((_changes, area) => { if (area === "local") refresh(); });
+chrome.management.onInstalled.addListener(refresh);
+chrome.management.onUninstalled.addListener(refresh);
 render();
 
 // activeTab grants access only when the user opens this popup.
@@ -211,10 +248,9 @@ chrome.tabs.query({ active: true, currentWindow: true }).then(async ([tab]) => {
   $("addCurrentStore").textContent = state.label;
   $("addCurrentStore").addEventListener("click", async () => {
     try {
-      const asked = state.trackedKey ? Promise.resolve(false)
-        : askOrigins((req) => chrome.permissions.request(req), addOrigins(state.listing), { required: false });
-      const granted = await asked;
-      await chrome.tabs.create({ url: storeTargetUrl(state, { auto: granted }) });
+      // Open the target first: a permission prompt in the popup can close it
+      // before the tab opens. The Add preview asks for missing hosts in its own click.
+      await chrome.tabs.create({ url: storeTargetUrl(state) });
       window.close();
     } catch (e) { showErrors([e.message]); }
   });

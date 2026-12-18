@@ -178,6 +178,7 @@ test("an updatecheck with an out-of-shape value is refused naming the value", ()
   assert.throws(() => readUpdatecheck({ ...app({}), status: "restricted" }), /status "restricted"/);
   assert.throws(() => readUpdatecheck(app({ status: "error-osnotsupported" })), /updatecheck status "error-osnotsupported"/);
   assert.throws(() => readUpdatecheck({ appid: "x", status: "ok", updatecheck: null }), /no <updatecheck>/);
+  assert.deepEqual(readUpdatecheck(app({ malware: true })), { kind: "noupdate", malware: true }, "malware wins over an installable status ok");
 });
 
 // ---- parseUpdateManifest against Python's expat ----
@@ -408,6 +409,7 @@ test("the update-URL check appends x=id&v&uc and keeps the URL's own query as wr
 
 test("Edge store links use Microsoft's update service; bare IDs remain Chrome", () => {
   assert.deepEqual(parseSourceInput(`https://microsoftedge.microsoft.com/addons/detail/example/${DR}?hl=en`), { source: "updateUrl", id: DR, updateUrl: EDGE_UPDATE_URL });
+  assert.deepEqual(parseSourceInput(`microsoftedge.microsoft.com/addons/detail/example/${DR}`), { source: "updateUrl", id: DR, updateUrl: EDGE_UPDATE_URL });
   assert.deepEqual(parseSourceInput(DR), { source: "cws", id: DR });
 });
 
