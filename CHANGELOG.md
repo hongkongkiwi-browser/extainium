@@ -3,6 +3,25 @@
 All notable changes to Extainium are listed here. Versions match the
 `version` in `src/manifest.json` and the GitHub releases.
 
+## [0.3.3] - 2026-12-18
+
+Fork release on upstream 0.3.0.
+
+### Added
+
+- Extainium's own pending self-update is now shown locally in the popup and
+  card with **Restart Extainium**, which reloads Extainium
+  (`chrome.runtime.reload()`) so the browser can apply the pending update
+  without restarting the browser. The card still explains the
+  `chrome://restart` fallback.
+
+### Fixed
+
+- Failed installs and updates are kept on the record and shown on the card
+  and popup until the next successful install: interrupted downloads, a
+  hand-off whose download never started, and an update a browser restart did
+  not apply now keep their reason locally and clear on success.
+
 ## [0.3.2] - 2026-12-18
 
 Fork sync release on upstream 0.3.0.
@@ -341,7 +360,8 @@ First public release. Extainium is a fork of jqssun's
 - Added self-updates from this repository's latest release.
 - Added clean-up of the downloaded `.crx` copies after each install.
 
-[Unreleased]: https://github.com/hongkongkiwi-browser/extainium/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/hongkongkiwi-browser/extainium/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/hongkongkiwi-browser/extainium/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/hongkongkiwi-browser/extainium/compare/v0.3.1...v0.3.2
 [0.3.0]: https://github.com/edxeth/extainium/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/edxeth/extainium/compare/v0.1.21...v0.2.0
