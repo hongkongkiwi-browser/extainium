@@ -433,6 +433,15 @@ optionally manage tracked extensions via an opt-in local MCP bridge (disabled
 by default, no long-running daemon, works on desktop Chromium and Android
 Titanium via `adb reverse`). See [MCP setup and tools](docs/mcp.md).
 
+## Automation
+
+The hongkongkiwi fork's GitHub Actions workflows test pull requests and `main`,
+upload development packages, and publish manually triggered signed releases. A
+weekly workflow syncs upstream through a PR, tests the exact merge commit and
+builds a development package before advancing `main`. See
+[automation setup](docs/automation.md) for signing secrets, Actions permissions
+and update behavior.
+
 ## Credits and license
 
 Extainium is a fork of the
