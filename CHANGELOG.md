@@ -3,6 +3,26 @@
 All notable changes to Extainium are listed here. Versions match the
 `version` in `src/manifest.json` and the GitHub releases.
 
+## [0.3.1] - 2026-12-18
+
+### Added
+
+- Added **Add and install** to Chrome Web Store and Microsoft Edge Add-ons
+  previews with an available build: Extainium tracks the item and starts the
+  verified CRX download and browser hand-off in one click. Known store and
+  download hosts are requested in the click, and a failed hand-off keeps the
+  tracked card so it can be retried. See [Use](README.md#use).
+
+### Changed
+
+- Synced the fork with upstream v0.3.0: GitLab and Codeberg sources, shareable
+  lists, update holds and access review, previews, list sections and filters,
+  page handoff and popup update actions now come from upstream. Superseded
+  fork duplicates from 0.1.24–0.1.28 are replaced by the upstream
+  implementations.
+- Kept the fork-only signed release workflow, weekly upstream sync workflow and
+  automation docs under the downstream repository guard.
+
 ## [0.3.0] - 2026-12-18
 
 ### New Features
