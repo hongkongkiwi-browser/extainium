@@ -3,6 +3,30 @@
 All notable changes to Extainium are listed here. Versions match the
 `version` in `src/manifest.json` and the GitHub releases.
 
+## [0.3.2] - 2026-12-18
+
+Fork sync release on upstream 0.3.0.
+
+### Fixed
+
+- Removed the duplicate **Add and install** button from Chrome Web Store and
+  Microsoft Edge Add-ons previews. **Add to Extainium** is the single confirm
+  action; the new card's **Install** starts the install. This supersedes the
+  0.3.1 preview action.
+- Treats a malware flag on an installable CWS/update answer (and its preview
+  with an installed extension) as not offered, and includes a CWS codebase's
+  host in the record's needed origins.
+- Allows linking a plain-HTTP `update_url` extension to a GitHub repo.
+- Preserves a confirmation the browser reported before a download call failed;
+  confirmation no longer waits for the copy-cleanup retry; unused-origin
+  cleanup runs under the operation lock; a failed alarm step no longer skips
+  the rest of the startup chain.
+- Caps zip inflation at the declared and overall limit; keeps key material out
+  of backup errors; maps wrapped or previously unmatched lib errors in
+  `friendly`.
+- Counts unknown, uninstalled, unready and failed records as needing attention
+  in the popup; Update all stops at the Android/Titanium installer prompt.
+
 ## [0.3.0] - 2026-12-18
 
 ### New Features
@@ -317,7 +341,8 @@ First public release. Extainium is a fork of jqssun's
 - Added self-updates from this repository's latest release.
 - Added clean-up of the downloaded `.crx` copies after each install.
 
-[Unreleased]: https://github.com/edxeth/extainium/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/hongkongkiwi-browser/extainium/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/hongkongkiwi-browser/extainium/compare/v0.3.1...v0.3.2
 [0.3.0]: https://github.com/edxeth/extainium/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/edxeth/extainium/compare/v0.1.21...v0.2.0
 [0.1.21]: https://github.com/edxeth/extainium/compare/v0.1.20...v0.1.21
