@@ -399,6 +399,15 @@ Layout: `src/lib/` holds the logic as ES modules shared by the extension and
 the tests; `src/options.*` and `src/popup.*` are the UI; `DESIGN.md` records the
 UI decisions.
 
+## Automation
+
+The hongkongkiwi fork's GitHub Actions workflows test pull requests and `main`,
+upload development packages, and publish manually triggered signed releases. A
+weekly workflow syncs upstream through a PR, tests the exact merge commit and
+builds a development package before advancing `main`. See
+[automation setup](docs/automation.md) for signing secrets, Actions permissions
+and update behavior.
+
 ## Credits and license
 
 Extainium is a fork of the
