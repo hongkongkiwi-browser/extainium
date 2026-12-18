@@ -135,6 +135,15 @@ not the file. Saving an API key alone doesn't start a lookup.
 - [Connect a local AI assistant with MCP](docs/mcp.md)
 - [Read the UI design notes](DESIGN.md)
 
+## Automation
+
+The hongkongkiwi fork's GitHub Actions workflows test pull requests and `main`,
+upload development packages, and publish manually triggered signed releases. A
+weekly workflow syncs upstream through a PR, tests the exact merge commit and
+builds a development package before advancing `main`. See
+[automation setup](docs/automation.md) for signing secrets, Actions permissions
+and update behavior.
+
 ## Credits and license
 
 Extainium is a fork of the
