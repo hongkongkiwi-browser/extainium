@@ -19,9 +19,9 @@ export const DEFAULT_TITLE = "Extainium";
 const pending = new Map();
 
 // The tab's URL is visible only with a host permission for its page (github.com
-// is required; the store hosts come with the page button; gitlab.com and
-// codeberg.org with a project tracked there) or after activeTab
-// (the user opened the popup on it); without it the tab gets no badge.
+// is required; gitlab.com and codeberg.org with a project tracked there) or
+// after activeTab (the user opened the popup on it); without it the tab gets
+// no badge.
 // tracked: listingAction's option, shared by the tabs of one refreshStoreTabs.
 export function refreshStoreTab(tabId, { tracked = trackedExtensionIds } = {}) {
   const run = async () => {

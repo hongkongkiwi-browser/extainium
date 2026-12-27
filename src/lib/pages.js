@@ -1,37 +1,15 @@
 // Pages Extainium recognizes as something to add: Chrome Web Store and
 // Microsoft Edge Add-ons listings, and the root or releases pages of a GitHub
-// repository, a gitlab.com project or a codeberg.org repository. The one place that decides it: the popup, the per-tab badge, the
-// options page and the worker for the page button all call pageListing (the
-// injected page button asks the worker, so there is no second copy).
+// repository, a gitlab.com project or a codeberg.org repository. The one place
+// that decides it: the popup, the per-tab badge and the options page all call
+// pageListing.
 //   storeListing / githubListing / forgeListing / repoListing / pageListing:
 //     canonical Add input or null
-//   PAGE_STORE_ORIGINS / PAGE_SCRIPT_MATCHES / PAGE_SCRIPT_ID / PAGE_CWS_SCRIPT_*: the optional page button
+//   pageOptionsUrl: options.html?add=... URL for a supported page
 
-import { EDGE_STORE_ORIGIN, storeLink } from "./sources.js";
+import { storeLink } from "./sources.js";
 import { parseRepo } from "./releases.js";
 import { parseForgeInput } from "./forges.js";
-
-export const CWS_STORE_ORIGIN = "https://chromewebstore.google.com/*";
-export const GITHUB_PAGE_ORIGIN = "https://github.com/*";
-export const GITLAB_PAGE_ORIGIN = "https://gitlab.com/*";
-export const CODEBERG_PAGE_ORIGIN = "https://codeberg.org/*";
-// Hosts the page button setting asks for beyond the required github.com: the
-// stores' listing pages. With them the tab URL is visible, so the per-tab badge
-// also shows on store listings.
-export const PAGE_STORE_ORIGINS = [CWS_STORE_ORIGIN, EDGE_STORE_ORIGIN];
-// Where the button's script is registered: one registration for these hosts,
-// and one of its own for the Chrome Web Store (PAGE_CWS_SCRIPT_*), since a
-// browser may refuse or never run extension scripts there (Chromium:
-// ExtensionsClient::IsScriptableURL, "The extensions gallery cannot be
-// scripted"); that keeps the button on the other hosts, and on the store the
-// toolbar's + badge and the popup's Add this page remain.
-// gitlab.com and codeberg.org are not asked for with the button (a button
-// turned on before stays on): Chromium registers the script for them, and
-// runs it only once Extainium holds the host, as for a project tracked there.
-export const PAGE_SCRIPT_MATCHES = [EDGE_STORE_ORIGIN, GITHUB_PAGE_ORIGIN, GITLAB_PAGE_ORIGIN, CODEBERG_PAGE_ORIGIN];
-export const PAGE_SCRIPT_ID = "extainium-page-button";
-export const PAGE_CWS_SCRIPT_MATCHES = [CWS_STORE_ORIGIN];
-export const PAGE_CWS_SCRIPT_ID = "extainium-page-button-cws";
 
 // First path segments on github.com that are GitHub's own pages, not owners
 // (github.com/settings/profile, /orgs/x/..., /topics/x). GitHub reserves
@@ -150,4 +128,11 @@ export function repoListing(raw) {
 // The canonical Add input for a supported page, or null.
 export function pageListing(raw) {
   return storeListing(raw) || repoListing(raw);
+}
+
+// The options page URL that opens Add for a supported page (popup handoff).
+export function pageOptionsUrl(raw) {
+  const listing = pageListing(raw);
+  if (!listing) throw new Error(`open add: not a supported store listing or GitHub, GitLab or Codeberg repository page: ${raw}`);
+  return chrome.runtime.getURL(`options.html?add=${encodeURIComponent(listing)}`);
 }
