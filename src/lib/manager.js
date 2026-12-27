@@ -35,7 +35,6 @@ import {
   parseSourceInput, parseUpdateManifest, readUpdatecheck, sourceNameHint, updateUrlCheckUrl,
 } from "./sources.js";
 import { installCrx } from "./install.js";
-import { PAGE_STORE_ORIGINS } from "./pages.js";
 import { fetchFrom, missingOriginsOf } from "./net.js";
 import { checkMinReleaseAge, updateHold } from "./hold.js";
 import { checkListEntry, makeShareList, parseShareList, planShareList } from "./sharelist.js";
@@ -3265,9 +3264,7 @@ function patternCovers(p, o) {
 // Gives back the optional host permissions no remaining record needs (after a
 // removal), so Extainium does not keep access it no longer uses. Required hosts
 // (manifest host_permissions) stay; a granted pattern stays while it covers an
-// origin some record needs. The page button's store hosts (PAGE_STORE_ORIGINS)
-// are its own: they are granted in its switch's click, outside any lock, so
-// only the button gives them back (releasePageButtonOrigins).
+// origin some record needs.
 // The records are read and the permissions removed in one withStateLock, so a
 // record created meanwhile (its hosts granted before) is seen; not inside withStateLock.
 // Only hosts in offered (granted when the cleanup was asked for) are candidates:
@@ -3275,11 +3272,10 @@ function patternCovers(p, o) {
 // click, before the add's operation can take the lock), in whichever context.
 const releaseUnusedOriginsOp = operation(async (offered) => {
   const required = new Set(chrome.runtime.getManifest().host_permissions || []);
-  const owned = new Set(PAGE_STORE_ORIGINS);
   return withStateLock(async () => {
     const needed = (await listRepos()).flatMap(neededOrigins);
     const origins = await grantedOrigins();
-    const unused = [...origins].filter((p) => offered.has(p) && !required.has(p) && !owned.has(p) && !needed.some((o) => patternCovers(p, o)));
+    const unused = [...origins].filter((p) => offered.has(p) && !required.has(p) && !needed.some((o) => patternCovers(p, o)));
     if (!unused.length) return true;
     // Never wait for a reservation under the operation lock: its holder
     // needs that lock to finish. Exclude new users until removal completes.
@@ -3308,17 +3304,6 @@ async function cleanUpOrigins(offered) {
 // leave hosts granted while it waits for the Add operation that requested them.
 export async function releaseUnusedOrigins() {
   return cleanUpOrigins(await grantedOrigins());
-}
-
-// Gives back the page button's store hosts (PAGE_STORE_ORIGINS) when it is
-// turned off, except one a record needs; no other host. Not inside withStateLock.
-export async function releasePageButtonOrigins() {
-  await withStateLock(async () => {
-    const needed = (await listRepos()).flatMap(neededOrigins);
-    const { origins = [] } = await chrome.permissions.getAll();
-    const mine = PAGE_STORE_ORIGINS.filter((p) => origins.includes(p) && !needed.some((o) => patternCovers(p, o)));
-    if (mine.length) await chrome.permissions.remove({ origins: mine });
-  });
 }
 
 // Repos and keys are read in one locked snapshot (event handlers may delete a

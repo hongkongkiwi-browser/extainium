@@ -4,7 +4,7 @@ Extainium is a Manifest V3 extension manager for Titanium on Android and ungoogl
 
 - `src/lib/` is ES modules shared by the extension and the node tests; UI files (`src/options.js`, `src/popup.js`, `src/friendly.js`, `src/ui-logic.js`, `src/theme*.js`) import from it, never the other way round. UI decisions that need no DOM (permissions to request, card ids, install offer, list sections, popup summary, error count) live in `src/ui-logic.js` with node tests (`test/ui-logic.test.js`); `test/friendly.test.js` covers friendly()'s texts for the source errors.
 - Wrap state-changing operations in `src/lib/manager.js` with `operation()` (also used by `originOperation`). Inside an operation call internal `…Now` functions, never another exported operation: the lock is not re-entrant. Event handlers take only `withStateLock` (see `test/oplock.test.js`).
-- Which pages count for the page handoff (popup Add this page, per-tab "+" badge, page button) is decided only in `src/lib/pages.js`; the injected `src/page-button-content.js` asks the worker, which judges the browser-reported tab URL, never a URL in a message.
+- Which pages count for the page handoff (popup Add this page, per-tab "+" badge) is decided only in `src/lib/pages.js`.
 - Read-modify-write of `chrome.storage.local` goes through `withStateLock` / `updateRepo` in `src/lib/store.js`.
 - Keep one copy of each signing key. Use `key:<repo key>` for GitHub and forge records and `filekey:<extension id>` for file keys (see `src/lib/store.js`). Never print or log key material; backups contain keys.
 - `src/friendly.js` maps lib error messages to UI text by matching their wording. Changing an error message in `src/lib/` requires updating the matching rule there.

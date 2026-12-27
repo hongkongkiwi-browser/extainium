@@ -4,7 +4,7 @@ import { getSettings } from "./lib/store.js";
 import { friendly } from "./friendly.js";
 import { canReloadSelf, cardId, checkLine, notAppliedSuffix, plural, popupPageOffer, popupRowErrors, popupSummary, popupUpdates, updateQueue, updateTabHash, waitingForBrowser } from "./ui-logic.js";
 import { startTheme } from "./theme.js";
-import { pageOptionsUrl } from "./page-button.js";
+import { pageOptionsUrl } from "./lib/pages.js";
 import { listingAction, listingIdentityChanged } from "./store-listing-state.js";
 import { accessReviewOf, nextHoldEnd, reviewText, securityReviewOf } from "./ui-logic.js";
 

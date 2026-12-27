@@ -16,7 +16,6 @@ import {
 import { bindSyncForm } from "./sync-form.js";
 import { setTheme, startTheme } from "./theme.js";
 import { pageListing } from "./lib/pages.js";
-import { PAGE_BUTTON_PERMISSIONS, PAGE_NATIVE_KEY, getPageButtonNative, pageButtonGranted } from "./page-button.js";
 import { MCP_SETTINGS_KEY, getMcpSettings, regenerateMcpToken, setMcpSettings, validatePort } from "./lib/mcp-bridge.js";
 import { addListEntry, previewList, saveList } from "./lib/manager.js";
 import { checkListFileSize, entryLabel, entrySourceLabel } from "./lib/sharelist.js";
@@ -2150,8 +2149,8 @@ environment().then((e) => {
   showMessage(text, true, detail);
 });
 
-// The popup's Add this page and the page button open this page at
-// ?add=<canonical link> (page-button.js pageOptionsUrl): the link goes into the
+// The popup's Add this page opens this page at
+// ?add=<canonical link> (lib/pages.js pageOptionsUrl): the link goes into the
 // Add field and the preview runs as after pressing Add; host access it needs
 // is offered there (Allow access). Only a supported page's link is taken. The
 // query is dropped first, so a reload does not look it up again.
@@ -2180,63 +2179,6 @@ $("clearRollback")?.addEventListener("click", (e) =>
     return "Rollback cache cleared.";
   }, { status: "historyStatus" })
 );
-
-// ---- page button (Files & settings) ----
-// The switch asks for "scripting" and the store hosts in its click; the worker
-// registers or removes the content script (page-button.js), one at a time.
-// Use Add to Chrome, the second switch, is available only while the button is
-// on; the worker stores it and clears it when the button goes off.
-let nativeBusy = false;
-async function showPageButton() {
-  const [on, native] = await Promise.all([pageButtonGranted(), getPageButtonNative()]);
-  $("pageButton").checked = on;
-  $("pageButtonNative").checked = on && native;
-  $("pageButtonNative").disabled = !on || nativeBusy;
-}
-$("pageButton").addEventListener("change", (e) => {
-  const box = e.currentTarget;
-  const on = box.checked;
-  // chrome.permissions.request needs this click: ask before anything awaits.
-  const asked = on ? chrome.permissions.request(PAGE_BUTTON_PERMISSIONS) : Promise.resolve(true);
-  box.disabled = true;
-  act(null, async () => {
-    try {
-      if (!(await asked)) return "Not turned on: the access was not granted.";
-      const res = await chrome.runtime.sendMessage({ type: "page-button-set", on });
-      if (res.error) throw new Error(`page button: ${res.error}`);
-      return res.on ? "On. Reload supported pages to see the button." : "Off. Store site access was given back.";
-    } finally {
-      box.disabled = false;
-      await showPageButton();
-    }
-  }, "pageButtonStatus");
-});
-$("pageButtonNative").addEventListener("change", (e) => {
-  const on = e.currentTarget.checked;
-  nativeBusy = true;
-  e.currentTarget.disabled = true;
-  act(null, async () => {
-    try {
-      const res = await chrome.runtime.sendMessage({ type: "page-button-native-set", on });
-      if (res.error) throw new Error(`use add to chrome: ${res.error}`);
-      if (on && !res.native) return "Not turned on: turn on the page button first.";
-      return res.native
-        ? "On. Reload Chrome Web Store listings: Add to Chrome opens Extainium’s preview. Nothing installs automatically."
-        : "Off. Add to Chrome on the store works as before.";
-    } finally {
-      nativeBusy = false;
-      await showPageButton();
-    }
-  }, "pageButtonStatus");
-});
-// Another tab, or the worker clearing it when access was taken back.
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && PAGE_NATIVE_KEY in changes) showPageButton().catch((e) => say("pageButtonStatus", e.message, true));
-});
-// The access can also be taken back in the browser's settings.
-chrome.permissions.onAdded.addListener(() => showPageButton());
-chrome.permissions.onRemoved.addListener(() => showPageButton());
-showPageButton().catch((e) => say("pageButtonStatus", e.message, true));
 
 // ---- MCP server (opt-in local bridge) ----
 function formatMcpStatus(st, mcp) {

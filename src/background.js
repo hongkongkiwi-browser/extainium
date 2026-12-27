@@ -1,9 +1,6 @@
 import { refreshListingTabs, refreshStoreTab, refreshStoreTabs } from "./store-discovery.js";
 import { listingIdentityChanged } from "./store-listing-state.js";
 import {
-  fromOwnPage, handlePageMessage, notifyPageButton, notifyPageButtons, pageButtonRemoved, queueButton, syncPageButton,
-} from "./page-button.js";
-import {
   HOLD_ALARM, SWEEP_ALARM, checkAll, confirmOwnInstall, handleExtensionInstalled, handleExtensionUninstalled, noteDownloadChanged, reconcileInstalls, refreshBadge,
   releaseUnusedOrigins, sweepDownloads, trackSelf,
 } from "./lib/manager.js";
@@ -64,7 +61,13 @@ const ensureAlarmStep = step("ensure update alarm", ensureAlarm);
 
 // The badge text does not survive a browser restart or an extension update.
 chrome.runtime.onInstalled.addListener((details) =>
-  confirmSelf(details).then(() => reconcile()).then(ensureAlarmStep).then(selfTrack).then(releaseHosts).then(refreshBadge));
+  confirmSelf(details)
+    .then(() => reconcile())
+    .then(ensureAlarmStep)
+    .then(selfTrack)
+    .then(releaseHosts)
+    .then(step("clear legacy page button pref", () => chrome.storage.local.remove("pageButtonAddToChrome")))
+    .then(refreshBadge));
 // A start is no install event: a version that changed since a hand-off is reconcile's evidence.
 chrome.runtime.onStartup.addListener(() => {
   const startedAt = Date.now();
@@ -83,6 +86,8 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   } else if (alarm.name === MCP_RECONNECT_ALARM) syncMcp();
 });
 
+const fromOwnPage = (sender) => sender.id === chrome.runtime.id && typeof sender.url === "string" && sender.url.startsWith(chrome.runtime.getURL(""));
+
 // The popup closes while a check runs, so it asks the service worker.
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || !fromOwnPage(sender)) return undefined;
@@ -98,6 +103,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     mcpBridge.sync({ forceReconnect: true }).then(sendResponse, (e) => sendResponse({ error: e.message }));
     return true;
   }
+  if (msg.type === "refresh-tab-badge" && Number.isInteger(msg.tabId)) {
+    refreshStoreTab(msg.tabId).then(() => sendResponse({ ok: true }), (e) => sendResponse({ error: e.message }));
+    return true;
+  }
+  return undefined;
 });
 
 // Confirms pending installs (commits record.installed), deletes their CRX copies, refreshes the badge.
@@ -115,31 +125,13 @@ chrome.downloads.onChanged.addListener((delta) => {
   noteDownloadChanged(delta).catch((e) => console.error("[Extainium] note download change:", e));
 });
 
-// ---- page handoff: discovery badge and page button ----
-
-// Answers the page button's and the pages' handoff messages (page-button.js).
-chrome.runtime.onMessage.addListener((msg, sender, respond) => {
-  const reply = handlePageMessage(msg, sender);
-  if (!reply) return undefined;
-  reply.then(respond, (e) => respond({ error: e.message }));
-  return true;
-});
-const syncButton = () => queueButton(syncPageButton).catch((e) => console.error("[Extainium] register page button:", e));
-chrome.runtime.onInstalled.addListener(syncButton);
-chrome.runtime.onStartup.addListener(syncButton);
-chrome.permissions.onAdded.addListener(syncButton);
-// A loss of the button's own access is passed on, so it counts even when granted again before the queue runs.
-chrome.permissions.onRemoved.addListener((removed) => pageButtonRemoved(removed).catch((e) => console.error("[Extainium] register page button:", e)));
-// Access taken back (also in the browser's settings): buttons on open pages ask again and go away.
-chrome.permissions.onRemoved.addListener(step("refresh page buttons", notifyPageButtons));
+// ---- per-tab discovery badge ----
 
 // The badge follows each tab's URL: a change of URL (also without a reload) or a
 // load (Chromium drops tab-specific badge values when a new document commits).
 const refreshTab = (tabId) => refreshStoreTab(tabId).catch((e) => console.error("[Extainium]", e.message));
 chrome.tabs.onUpdated.addListener((tabId, change) => {
   if (change.url !== undefined || change.status) refreshTab(tabId);
-  // The page button's script sees no pushState / replaceState itself.
-  if (change.url !== undefined) notifyPageButton(tabId).catch((e) => console.error("[Extainium]", e.message));
 });
 const discovery = step("refresh tab badges", refreshStoreTabs);
 chrome.runtime.onInstalled.addListener(discovery);

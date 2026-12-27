@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Extainium",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Track and install extension updates from release files, extension stores, and self-hosted sources in Chromium-based browsers.",
   "permissions": [
     "downloads",
@@ -10,9 +10,6 @@
     "management",
     "webRequest",
     "activeTab"
-  ],
-  "optional_permissions": [
-    "scripting"
   ],
   "host_permissions": [
     "https://api.github.com/*",

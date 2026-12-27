@@ -1,10 +1,10 @@
 // Supported-page recognition (src/lib/pages.js): the one decision behind the
-// popup's Add action, the per-tab badge and the page button.
+// popup's Add action and the per-tab badge.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fc from "fast-check";
-import { GITHUB_RESERVED, forgeListing, githubListing, pageListing, repoListing, storeListing } from "../src/lib/pages.js";
+import { GITHUB_RESERVED, forgeListing, githubListing, pageListing, pageOptionsUrl, repoListing, storeListing } from "../src/lib/pages.js";
 import { parseSourceInput, sourceNameHint } from "../src/lib/sources.js";
 
 const ID = "bdiifdefkgmcblbcghdlonllpjhhjgof";
@@ -238,4 +238,19 @@ test("property: any GitLab project's or Codeberg repo's root and releases pages 
     return got === want && forgeListing(got) === got
       && JSON.stringify(parseSourceInput(got)) === JSON.stringify({ source: "forgejo", host: "codeberg.org", path: `${o}/${r}` });
   }));
+});
+
+test("pageOptionsUrl opens Add with the canonical link and refuses other pages", () => {
+  const prev = globalThis.chrome;
+  globalThis.chrome = { runtime: { getURL: (p) => `chrome-extension://extainium/${p}` } };
+  try {
+    const url = new URL(pageOptionsUrl(`${CWS_SLUG}/reviews?hl=en`));
+    assert.equal(url.pathname, "/options.html");
+    assert.equal(url.searchParams.get("add"), CWS_SLUG);
+    assert.equal(new URL(pageOptionsUrl("https://github.com/o/r/releases/tag/v1")).searchParams.get("add"), "https://github.com/o/r");
+    assert.equal(new URL(pageOptionsUrl("https://gitlab.com/g/sub/p/-/releases")).searchParams.get("add"), "https://gitlab.com/g/sub/p");
+    assert.throws(() => pageOptionsUrl("https://example.org/"));
+  } finally {
+    globalThis.chrome = prev;
+  }
 });

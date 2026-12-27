@@ -52,11 +52,6 @@ If you see **Link repo** instead, enter the repository that publishes the extens
 You can also open the Extainium toolbar menu on a supported page instead
 of copying the link. The preview contacts the source but doesn't start tracking.
 
-To show an **Add to Extainium** button on supported pages, turn on
-**Files & settings > Page button**. With **Use Add to Chrome** also on, the
-Chrome Web Store's own button opens Extainium's preview when Extainium
-recognizes it. Both are off by default, and some browsers block them on the store.
-
 | Source | What to enter |
 | --- | --- |
 | GitHub | `owner/repo` or a repository link |
@@ -120,10 +115,10 @@ Optional GitLab, Forgejo, and Gitea tokens go only to the server you specify.
 The GitHub token goes only to `api.github.com`.
 
 To show the **+** or **✓** toolbar badge, Extainium reads the addresses of
-open tabs on GitHub. It does the same on the extension stores, GitLab.com, and
-Codeberg once it has access to them. Opening the toolbar menu also lets it read
-the current tab's address. Extainium doesn't tell the site whether you track or
-have installed its extension.
+open tabs on GitHub. It does the same on GitLab.com and Codeberg once it has
+access to them. Opening the toolbar menu also lets it read the current tab's
+address. Extainium doesn't tell the site whether you track or have installed
+its extension.
 
 Extainium scans packages locally before installation. VirusTotal is optional.
 Selecting **Check VirusTotal** sends a fingerprint of the installed package,
